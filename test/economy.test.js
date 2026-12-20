@@ -24,9 +24,11 @@ test('orders obey price, budget and self trade checks', () => {
 });
 
 test('ledger is zero sum, idempotent and atomic on failure', () => {
-  const ledger = new Ledger();
-  assert.equal(ledger.issue('issue', 'player:starter', 100, 100), true);
-  assert.equal(ledger.issue('issue', 'player:starter', 100, 100), false);
+  const ledger = new Ledger(100);
+  assert.throws(() => ledger.post('mint', 'direct mint', [{ account: 'issuer', delta: -1 }, { account: 'player:starter', delta: 1 }]), /capped issue/);
+  assert.equal(ledger.issue('issue', 'player:starter', 100), true);
+  assert.equal(ledger.issue('issue', 'player:starter', 100), false);
+  assert.throws(() => ledger.issue('more', 'player:starter', 1), /issuance cap/);
   ledger.transfer('sale', 'player:starter', 'system', 30, 'virtual cost');
   assert.throws(() => ledger.transfer('too-much', 'player:starter', 'system', 71, 'cost'), /insufficient/);
   assert.throws(() => ledger.post('bad', 'unbalanced', [{ account: 'system', delta: -1 }, { account: 'player:starter', delta: 2 }]), /unbalanced/);

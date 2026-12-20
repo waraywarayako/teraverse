@@ -20,7 +20,7 @@ The CLI can produce reproducible JSON or CSV:
 npm run simulate -- --players 1000 --months 3 --seed 7 --scenario no-revenue --format csv
 ```
 
-Supported sizes: 100 to 100,000 players, with a hard maximum of 100,000; 1, 3, 6 or 12 game months. The dashboard offers the requested standard sizes. Scenarios: `baseline`, `no-revenue`, `demand-spike`, `agriculture-oversupply`, `logistics-shortage`.
+Supported sizes: 1 to 100,000 players; 1, 3, 6 or 12 game months. The dashboard offers the requested standard sizes. Scenarios: `baseline`, `no-revenue`, `demand-spike`, `agriculture-oversupply`, `logistics-shortage`.
 
 ## Current boundary
 

@@ -18,17 +18,20 @@ export class SandboxTreasury {
     }
     integer(collected, 'collected'); integer(expense, 'expense'); integer(allocationBasisPoints, 'allocationBasisPoints');
     if (allocationBasisPoints > 10_000) throw new RangeError('invalid allocation');
-    const due = expense + this.unpaidExpensesCentavos;
-    const expensePaid = Math.min(due, collected + this.retainedCentavos);
+    const due = integer(expense + this.unpaidExpensesCentavos, 'total expenses due');
+    const expensePaid = Math.min(due, integer(collected + this.retainedCentavos, 'cash available'));
     const fromRetained = Math.max(0, expensePaid - collected);
-    this.retainedCentavos -= fromRetained;
-    this.unpaidExpensesCentavos = due - expensePaid;
     const surplus = Math.max(0, collected - expensePaid);
     const allocated = basisPoints(surplus, allocationBasisPoints);
-    this.collectedCentavos += collected;
-    this.spentCentavos += expensePaid;
-    this.retainedCentavos += surplus - allocated;
-    this.uncommittedCentavos += allocated;
+    const nextCollected = integer(this.collectedCentavos + collected, 'collected');
+    const nextSpent = integer(this.spentCentavos + expensePaid, 'spent');
+    const nextRetained = integer(this.retainedCentavos - fromRetained + surplus - allocated, 'retained');
+    const nextUncommitted = integer(this.uncommittedCentavos + allocated, 'uncommitted');
+    this.collectedCentavos = nextCollected;
+    this.spentCentavos = nextSpent;
+    this.retainedCentavos = nextRetained;
+    this.uncommittedCentavos = nextUncommitted;
+    this.unpaidExpensesCentavos = due - expensePaid;
     this.#keys.set(key, JSON.stringify([collected, expense, allocationBasisPoints]));
     return true;
   }
@@ -49,8 +52,9 @@ export class SandboxTreasury {
     }
     integer(amountCentavos, 'amountCentavos', 1);
     if (amountCentavos > this.uncommittedCentavos) throw new RangeError('unfunded commitment');
+    const nextCommitted = integer(this.committedCentavos + amountCentavos, 'committed');
     this.uncommittedCentavos -= amountCentavos;
-    this.committedCentavos += amountCentavos;
+    this.committedCentavos = nextCommitted;
     this.#keys.set(key, JSON.stringify([amountCentavos]));
     return true;
   }

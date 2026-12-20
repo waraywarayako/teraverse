@@ -58,6 +58,17 @@ export function validateConfig(input = {}) {
   if (c.realPaymentsEnabled || c.realWithdrawalsEnabled) throw new Error('Real-money features are disabled in this build');
   if (c.priceFloorTG > c.basePriceTG || c.basePriceTG > c.priceCeilingTG) throw new Error('Price bounds must include base price');
   for (const key of ['basePriceTG', 'priceFloorTG', 'soeCapacityUnits', 'playerCapacityUnits']) integer(c[key], key, 1);
+  if (c.soePerIndustryCap > 10 || c.soeGlobalCap > 80 || c.soeChangesPerMonth > 80) throw new RangeError('SOE limits exceed sandbox maximum');
+  if (c.priceCeilingTG > 1_000_000 || c.playerCapacityUnits > 1_000_000 || c.soeCapacityUnits > 1_000_000) throw new RangeError('price or capacity exceeds sandbox maximum');
+  for (const key of ['soeMonthlyCostTG', 'operatingCostTGPerActivePlayer', 'emergencyBufferTGPerActivePlayer', 'rewardRateCapCentavosPerMillionTG']) {
+    if (c[key] > 1_000_000_000) throw new RangeError(`${key} exceeds sandbox maximum`);
+  }
+  for (const key of ['demandUnitsPerPlayer', 'npcMonthlyDemandUnits']) {
+    if (c[key] > 1_000_000) throw new RangeError(`${key} exceeds sandbox maximum`);
+  }
+  for (const key of ['starterTG', 'starterIssuanceCapTG', 'npcInitialBudgetTG', 'soeInitialBudgetTG', 'cashCollectedCentavosPerMonth', 'cashExpensesCentavosPerMonth']) {
+    if (c[key] > 1_000_000_000_000) throw new RangeError(`${key} exceeds sandbox maximum`);
+  }
   if (c.soeGlobalCap > INDUSTRIES.length * c.soePerIndustryCap) throw new Error('SOE global cap exceeds industry slots');
   for (const key of ['saleTaxBasisPoints', 'marketFeeBasisPoints', 'rewardAllocationBasisPoints']) {
     if (c[key] > 10_000) throw new RangeError(`${key} cannot exceed 100%`);

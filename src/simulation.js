@@ -67,17 +67,18 @@ export function runSimulation(options = {}) {
   if (![1, 3, 6, 12].includes(months)) throw new RangeError('months must be 1, 3, 6 or 12');
   if (players > 100_000) throw new RangeError('players must be <= 100000');
   const config = validateConfig(options.config);
-  if (players * config.starterTG > config.starterIssuanceCapTG) throw new RangeError('starter issuance cap exceeded');
+  const starterTotalTG = integer(players * config.starterTG, 'starter total');
+  if (starterTotalTG > config.starterIssuanceCapTG) throw new RangeError('starter issuance cap exceeded');
   const random = rng(seed);
   const playerCounts = allocatePlayers(players);
-  const ledger = new Ledger();
-  const totalIssuanceCap = config.starterIssuanceCapTG + config.npcInitialBudgetTG + config.soeInitialBudgetTG;
+  const totalIssuanceCap = integer(config.starterIssuanceCapTG + config.npcInitialBudgetTG + config.soeInitialBudgetTG, 'total issuance cap');
+  const ledger = new Ledger(totalIssuanceCap);
   for (let i = 0; i < INDUSTRIES.length; i++) {
     const amount = playerCounts[i] * config.starterTG;
-    if (amount) ledger.issue(`starter:${i}`, `players:${i}:starter`, amount, totalIssuanceCap);
+    if (amount) ledger.issue(`starter:${i}`, `players:${i}:starter`, amount);
   }
-  if (config.npcInitialBudgetTG) ledger.issue('npc:initial', 'npc:budget', config.npcInitialBudgetTG, totalIssuanceCap);
-  if (config.soeInitialBudgetTG) ledger.issue('soe:initial', 'soe:budget', config.soeInitialBudgetTG, totalIssuanceCap);
+  if (config.npcInitialBudgetTG) ledger.issue('npc:initial', 'npc:budget', config.npcInitialBudgetTG);
+  if (config.soeInitialBudgetTG) ledger.issue('soe:initial', 'soe:budget', config.soeInitialBudgetTG);
   const treasury = new SandboxTreasury();
   const inventory = INDUSTRIES.map(() => 0);
   let soe = INDUSTRIES.map(() => 0);
