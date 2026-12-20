@@ -26,33 +26,52 @@ function allocatePlayers(count) {
   return result;
 }
 
-// One balancing interval per simulated month for this first sandbox slice.
-export function planSOEs(metrics, current, config, availableBudgetTG) {
-  const desired = metrics.map((m, i) => {
-    const gap = Math.max(0, (m.fundedDemandUnits ?? m.demand) + m.safetyStock - m.inventory - m.playerOutput);
-    return Math.min(config.soePerIndustryCap, Math.ceil(gap / config.soeCapacityUnits));
+// One balancing interval per simulated month. Cooldown does not override the funding limit.
+export function planSOEs(metrics, current, config, availableBudgetTG, state = {}) {
+  const month = state.month ?? 0;
+  const lastChanged = (state.lastChanged ?? current.map(() => -1_000)).slice();
+  if (metrics.length !== current.length || lastChanged.length !== current.length) throw new Error('SOE planner state length mismatch');
+  const gaps = metrics.map(m => Math.max(0, (m.fundedDemandUnits ?? m.demand) + m.safetyStock - m.inventory - m.playerOutput));
+  const desired = gaps.map((gap, i) => {
+    let target = current[i];
+    while (target < config.soePerIndustryCap && gap > target * config.soeCapacityUnits + config.soeActivationBufferUnits) target++;
+    while (target > 0 && gap < (target - 0.5) * config.soeCapacityUnits - config.soeDeactivationBufferUnits) target--;
+    return target;
   });
   const next = current.slice();
+  const decisions = [];
+  const canChange = i => month - lastChanged[i] > config.soeCooldownMonths;
+  const change = (i, direction, reason) => {
+    const from = next[i];
+    next[i] += direction;
+    decisions.push({ industry: INDUSTRIES[i], from, to: next[i], reason, forecastGapUnits: gaps[i] });
+  };
   let changes = config.soeChangesPerMonth;
-  // Reduce overcapacity first, then prioritize the largest uncovered gap.
-  for (let i = 0; i < next.length && changes; i++) {
-    if (next[i] > desired[i]) { next[i]--; changes--; }
-  }
-  const ranked = () => metrics.map((m, i) => ({ i, gap: Math.max(0, (m.fundedDemandUnits ?? m.demand) + m.safetyStock - m.inventory - m.playerOutput - next[i] * config.soeCapacityUnits) }))
-    .sort((a, b) => b.gap - a.gap || a.i - b.i);
   while (changes) {
-    const candidate = ranked().find(({ i, gap }) => gap > 0 && next[i] < desired[i]);
-    if (!candidate || next.reduce((a, b) => a + b, 0) >= config.soeGlobalCap) break;
-    if ((next.reduce((a, b) => a + b, 0) + 1) * config.soeMonthlyCostTG > availableBudgetTG) break;
-    next[candidate.i]++; changes--;
+    const candidate = next.map((count, i) => ({ i, excess: count - desired[i] }))
+      .filter(({ i, excess }) => excess > 0 && canChange(i))
+      .sort((a, b) => b.excess - a.excess || a.i - b.i)[0];
+    if (!candidate) break;
+    change(candidate.i, -1, 'excess-capacity'); changes--;
+  }
+  while (changes) {
+    const candidate = next.map((count, i) => ({ i, gap: gaps[i] - count * config.soeCapacityUnits }))
+      .filter(({ i }) => next[i] < desired[i] && canChange(i))
+      .sort((a, b) => b.gap - a.gap || a.i - b.i)[0];
+    const total = next.reduce((a, b) => a + b, 0);
+    if (!candidate || total >= config.soeGlobalCap || (total + 1) * config.soeMonthlyCostTG > availableBudgetTG) break;
+    change(candidate.i, 1, 'unmet-funded-demand'); changes--;
   }
   // Funding is a hard limit, even when it requires a faster shutdown than the normal cooldown.
   while (next.reduce((a, b) => a + b, 0) * config.soeMonthlyCostTG > availableBudgetTG) {
-    const leastNeeded = ranked().reverse().find(({ i }) => next[i] > 0);
-    if (!leastNeeded) break;
-    next[leastNeeded.i]--;
+    const candidate = next.map((count, i) => ({ i, gap: gaps[i] - count * config.soeCapacityUnits }))
+      .filter(({ i }) => next[i] > 0)
+      .sort((a, b) => a.gap - b.gap || a.i - b.i)[0];
+    if (!candidate) break;
+    change(candidate.i, -1, 'insufficient-soe-budget');
   }
-  return { desired, next };
+  for (const decision of decisions) lastChanged[INDUSTRIES.indexOf(decision.industry)] = month;
+  return { desired, next, decisions, lastChanged };
 }
 
 function safeTransfer(ledger, key, from, to, amount, reason) {
@@ -85,6 +104,7 @@ export function runSimulation(options = {}) {
   const treasury = new SandboxTreasury();
   const inventory = INDUSTRIES.map(() => 0);
   let soe = INDUSTRIES.map(() => 0);
+  let soeLastChanged = INDUSTRIES.map(() => -1_000);
   const previousPrice = INDUSTRIES.map(() => config.basePriceTG);
   const rows = [];
 
@@ -104,8 +124,9 @@ export function runSimulation(options = {}) {
       return { industry, players: playerCounts[i], activity: Number(activity.toFixed(4)), playerOutput, demand,
         fundedDemandUnits, npcBudgetAllocationTG: npcBudgets[i], safetyStock: Math.floor(fundedDemandUnits * 0.1), inventory: inventory[i] };
     });
-    const plan = planSOEs(metrics, soe, config, ledger.balance('soe:budget'));
+    const plan = planSOEs(metrics, soe, config, ledger.balance('soe:budget'), { month, lastChanged: soeLastChanged });
     soe = plan.next;
+    soeLastChanged = plan.lastChanged;
     const soeCost = soe.reduce((a, b) => a + b, 0) * config.soeMonthlyCostTG;
     if (soeCost) ledger.transfer(`soe:cost:${month}`, 'soe:budget', 'system:treasury', soeCost, 'finite SOE operating cost');
 
@@ -155,7 +176,8 @@ export function runSimulation(options = {}) {
     treasury.settleMonth(`cash:${month}`, cashCollected, config.cashExpensesCentavosPerMonth, config.rewardAllocationBasisPoints);
     ledger.reconcile(); treasury.reconcile();
     const eligibleCirculationTG = industryRows.reduce((sum, r) => sum + r.eligibleTG, 0);
-    rows.push({ month, industries: industryRows, totalActiveSOEs: soe.reduce((a, b) => a + b, 0),
+    rows.push({ month, industries: industryRows, soeDecisions: plan.decisions,
+      totalActiveSOEs: soe.reduce((a, b) => a + b, 0),
       totalShortageUnits: industryRows.reduce((sum, r) => sum + r.shortageUnits, 0),
       playerBalanceTG: industryRows.reduce((sum, r) => sum + r.balanceTG, 0),
       circulationTG: ledger.circulation(), npcRemainingTG: ledger.balance('npc:budget'),

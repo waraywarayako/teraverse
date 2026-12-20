@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — SOE balancing controls
+
+- Added configurable DEBS activation/deactivation buffers and cooldown.
+- Logged every SOE count change and funding-forced shutdown in monthly simulation output and the dashboard.
+- Added tests for threshold, cooldown and finite-budget override behavior.
+
 ## Unreleased — scenario comparison slice
 
 - Added same-seed baseline comparisons in the dashboard, API and CLI, with monthly deltas and CSV export.
