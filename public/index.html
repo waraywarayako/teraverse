@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TerraVerse Economic Sandbox</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color-scheme: dark; background: #10251f; color: #eff5e5; }
+    body { max-width: 1100px; margin: auto; padding: 1.5rem; }
+    h1 { margin-bottom: .2rem; } .sub { color: #a9c7b7; margin-top: 0; }
+    form, section { background: #1b3830; border: 1px solid #43725d; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
+    form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+    label { display: grid; gap: .3rem; } input, select, button { font: inherit; padding: .45rem; border-radius: .25rem; }
+    button { background: #efc56a; color: #17281f; border: 0; font-weight: bold; cursor: pointer; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .7rem; }
+    .cards div { padding: .7rem; background: #285044; border-radius: .4rem; }
+    .cards strong { display: block; font-size: 1.25rem; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    th, td { padding: .5rem; text-align: right; border-bottom: 1px solid #426454; }
+    th:first-child, td:first-child { text-align: left; } .scroll { overflow-x: auto; }
+    a { color: #efc56a; } .error { color: #ff9a9a; }
+  </style>
+</head>
+<body>
+  <h1>TerraVerse Economic Sandbox</h1>
+  <p class="sub">Local simulation · test money only · real payments and withdrawals disabled</p>
+  <form id="controls">
+    <label>Simulated players <select name="players"><option>100</option><option>1000</option><option>10000</option><option>100000</option></select></label>
+    <label>Game months <select name="months"><option>1</option><option>3</option><option>6</option><option>12</option></select></label>
+    <label>Seed <input name="seed" type="number" min="0" max="4294967295" value="1" required></label>
+    <label>Scenario <select name="scenario"><option value="baseline">Baseline</option><option value="no-revenue">No cash revenue</option><option value="demand-spike">Demand spike</option><option value="agriculture-oversupply">Agriculture oversupply</option><option value="logistics-shortage">Logistics shortage</option></select></label>
+    <label>NPC budget TG <input name="npcInitialBudgetTG" type="number" min="0" step="1" value="25000000" required></label>
+    <label>SOE global cap <input name="soeGlobalCap" type="number" min="0" max="80" step="1" value="80" required></label>
+    <label>Sale tax basis points <input name="saleTaxBasisPoints" type="number" min="0" max="10000" step="1" value="200" required></label>
+    <label>Monthly collected cash centavos <input name="cashCollectedCentavosPerMonth" type="number" min="0" step="1" value="0" required></label>
+    <label>Monthly cash expenses centavos <input name="cashExpensesCentavosPerMonth" type="number" min="0" step="1" value="0" required></label>
+    <label>Sandbox eligible earnings <input name="enableSandboxEligibleEarnings" type="checkbox"></label>
+    <button type="submit">Run simulation</button>
+  </form>
+  <p id="status" role="status">Run a scenario to see calculated results.</p>
+  <section hidden id="results">
+    <h2>Final month</h2>
+    <div class="cards" id="cards"></div>
+    <h2>Industries</h2>
+    <div class="scroll"><table><thead><tr><th>Industry</th><th>Players</th><th>Demand</th><th>Supply</th><th>SOEs</th><th>Price TG</th><th>Sold</th><th>Shortage</th><th>Unserved demand</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p>Price is a bounded reference; sales settle only within the NPC's finite TG budget. “Unserved demand” includes demand that cannot settle with that budget. Eligibility is zero by default.</p>
+    <button id="download" type="button">Download JSON</button>
+    <button id="download-csv" type="button">Download CSV</button>
+  </section>
+  <script>
+    const form = document.querySelector('#controls');
+    const status = document.querySelector('#status');
+    const results = document.querySelector('#results');
+    let current;
+    const fmt = n => new Intl.NumberFormat('en-US').format(n);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      status.textContent = 'Calculating…'; status.className = '';
+      const data = Object.fromEntries(new FormData(form));
+      for (const key of ['players', 'months', 'seed']) data[key] = Number(data[key]);
+      data.config = {};
+      for (const key of ['npcInitialBudgetTG', 'soeGlobalCap', 'saleTaxBasisPoints', 'cashCollectedCentavosPerMonth', 'cashExpensesCentavosPerMonth']) {
+        data.config[key] = Number(data[key]); delete data[key];
+      }
+      data.config.enableSandboxEligibleEarnings = form.elements.enableSandboxEligibleEarnings.checked;
+      delete data.enableSandboxEligibleEarnings;
+      try {
+        const response = await fetch('/api/simulate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        current = result;
+        const last = result.rows.at(-1);
+        const values = [
+          ['Circulating TG', last.circulationTG], ['Player TG', last.playerBalanceTG],
+          ['Active SOEs', last.totalActiveSOEs], ['Physical shortage', last.totalShortageUnits],
+          ['NPC budget TG', last.npcRemainingTG], ['Eligible TG', last.eligibleCirculationTG],
+          ['Uncommitted cash centavos', last.cash.uncommittedCentavos],
+          ['Unpaid cash expenses centavos', last.cash.unpaidExpensesCentavos],
+          ['Rate centavos / 1M TG', last.rewardRateCentavosPerMillionTG ?? 'Paused'],
+          ['Candidate TG', last.industries.reduce((sum, row) => sum + row.candidateTG, 0)]
+        ];
+        document.querySelector('#cards').replaceChildren(...values.map(([label, value]) => {
+          const div = document.createElement('div'); const small = document.createElement('span'); const strong = document.createElement('strong');
+          small.textContent = label; strong.textContent = typeof value === 'number' ? fmt(value) : value; div.append(small, strong); return div;
+        }));
+        document.querySelector('#rows').replaceChildren(...last.industries.map(row => {
+          const tr = document.createElement('tr');
+          for (const value of [row.industry, row.players, row.demand, row.supply, row.activeSOEs, row.priceTG, row.soldUnits, row.shortageUnits, row.unservedDemandUnits]) {
+            const td = document.createElement('td'); td.textContent = typeof value === 'number' ? fmt(value) : value; tr.append(td);
+          }
+          return tr;
+        }));
+        results.hidden = false;
+        status.textContent = `${result.metadata.scenario}, seed ${result.metadata.seed}, ${result.metadata.months} month(s). ${result.audit.ledgerEntries} audited TG entries; reconciliation passed.`;
+      } catch (error) { status.textContent = error.message; status.className = 'error'; }
+    });
+    document.querySelector('#download').addEventListener('click', () => {
+      if (!current) return;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(current, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'terraverse-simulation.json'; a.click(); URL.revokeObjectURL(url);
+    });
+    document.querySelector('#download-csv').addEventListener('click', () => {
+      if (!current) return;
+      const keys = ['month', 'industry', 'players', 'demand', 'fundedDemandUnits', 'playerOutput', 'activeSOEs', 'supply', 'priceTG', 'soldUnits', 'grossTG', 'shortageUnits', 'unservedDemandUnits', 'balanceTG', 'eligibleTG', 'candidateTG'];
+      const lines = [keys.join(',')];
+      for (const month of current.rows) for (const row of month.industries) lines.push(keys.map(key => key === 'month' ? month.month : row[key]).join(','));
+      const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'terraverse-simulation.csv'; a.click(); URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>

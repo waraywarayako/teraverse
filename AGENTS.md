@@ -1,0 +1,8 @@
+# TerraVerse — shared agent instructions
+Read docs/TERRAVERSE_GAME_CONCEPT.md completely before work. It is the canonical implementation specification; docs/TerraVerse_Game_Concept.docx is the visual companion. This file applies to Codex, Claude Code and other contributors.
+- Inspect git status, recent commits, existing code, docs/PROGRESS.md, docs/NEXT_TASKS.md, docs/DECISIONS.md, docs/KNOWN_ISSUES.md (create missing tracking files during initialization). Preserve uncommitted owner work. Use one agent at a time on the shared branch, or separate reviewed branches.
+- Continue the highest priority unfinished verified milestone. Start with A foundation, then B economy sandbox, then C playable 2D world. Do not rebuild or silently switch frameworks.
+- Make small, testable changes; run relevant tests, typechecks, builds; record exact commands and observed outcomes. Do not falsely mark planned features complete. If tooling unavailable, document the failure.
+- Lightweight 2D, server-authoritative economic rules, finite SOE budgets, programmed workers without paid AI API, no hidden manipulation. All currency/money logic must be auditable and simulated by default. No real payment/withdrawal until explicit approval and documented compliance review.
+- Never expose or commit secrets. Do not push, deploy, change global tools, purchase services, or run destructive data/Git operations without explicit authorization. Ordinary project-local reversible decisions allowed.
+- At session end update PROGRESS, NEXT_TASKS, DECISIONS, KNOWN_ISSUES. Record branch/last verified commit, files, tests, blockers and next action, so another agent can continue without chat history.

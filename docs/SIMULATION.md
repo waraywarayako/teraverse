@@ -1,0 +1,7 @@
+# Simulation sandbox
+
+Use `npm run simulate -- --players 100 --months 1 --seed 1 --scenario baseline --format json` or run the loopback dashboard with `npm run sandbox`. The same options are accepted by `POST /api/simulate`; the dashboard exposes several config overrides and downloads JSON or CSV. The CLI exports CSV to stdout when `--format csv` is selected. Keep output with the inputs and effective config for reproducibility.
+
+The simulation advances one aggregate interval per game month. A seed controls activity and the result is deterministic on the same Node runtime. It is fast enough for 100,000 aggregate players because it models eight cohorts rather than 100,000 game entities. The 1/3/6/12 month options are implemented. Prices, demand, output, SOE count/budget, sales, taxes, fees, operating costs, inventory/waste, TG circulation, reserve candidates and simulated cash appear in output. `audit.reconciled` checks TG postings; treasury reconciliation runs each month.
+
+Implemented stress presets are no cash revenue, demand spike, agriculture oversupply and logistics shortage. Other concept stress cases—market abuse, downtime, duplicate deliveries, chargebacks, provider outage, growth/inactivity and concurrency—remain tasks. Scenario results are estimates for design testing, not forecasts. The planned digital twin will import anonymized aggregates, compare config versions and produce 7/30/90-day projections; no production data import exists now.

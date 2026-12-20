@@ -1,0 +1,12 @@
+{
+  "name": "terraverse",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check:env": "node scripts/check-env.js",
+    "test": "node --test",
+    "simulate": "node src/cli.js",
+    "sandbox": "node src/server.js"
+  }
+}
