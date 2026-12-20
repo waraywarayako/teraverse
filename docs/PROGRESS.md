@@ -1,5 +1,23 @@
 # PROGRESS
 
+## 2026-12-20 UTC — Codex, DEBS balancing continuation
+
+Branch: `main`. Last verified code commit: `b5bdb00` (`Add budgeted SOE cooldown and decision audit`); prior comparison code commit `450780f`. `origin` remains `https://github.com/waraywarayako/teraverse.git`. The remote `main` branch was still absent on the latest `git ls-remote` check. Push remains blocked by missing Git Credential Manager authentication for an account with write access.
+
+Milestone B remains **in progress**. Added configurable one-month SOE cooldown and 25-unit activation/deactivation buffers, planner state across aggregate months, logged activation/scale-down decisions and a hard budget-forced shutdown override. The local dashboard now exposes these controls and shows final-month decisions. Real payments/withdrawals remain disabled. The monthly aggregate planner still does not model SOE contracts, inventory, market orders, or the concept's 15-minute cycle.
+
+Files changed: `src/config.js`, `src/simulation.js`, `public/index.html`, `test/soe.test.js`, `README.md`, `CHANGELOG.md`, `docs/{API,GAME_RULES,SIMULATION,TESTING}.md`, and the four shared handoff files.
+
+Verification:
+
+- `npm test` — 13 passed, 0 failed; new tests cover activation threshold, cooldown, and a funding shortage that overrides cooldown without a negative SOE budget. The suite also runs a deterministic 100,000-player, 12-month case.
+- `node --check src/simulation.js` — passed with no output.
+- Inline dashboard `<script>` extracted from `public/index.html` and piped to `node --check` — passed with no output.
+- `git diff --cached --check` before commit `b5bdb00` — no whitespace errors.
+- `git ls-remote origin refs/heads/main` — exit 0, no remote branch returned. `git push -u origin main` with prompts disabled — failed because no GitHub username credential was available. A previously stored credential for `waraikobuot` returned HTTP 403 for this repository; it was not reused. A tool-launched device sign-in produced no code/output and was stopped. No remote history was changed.
+
+Next action: have the owner complete Git Credential Manager device sign-in for an account with write access, then retry the authorized non-force push and verify the remote head. Continue Milestone A typed contracts/authenticated persistence foundation, then Milestone B SOE orders and finer simulation intervals. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-20 UTC — Codex, Economic Simulation Sandbox continuation
 
 Branch: `main`. Last verified code commit: `450780f` (`Add sandbox scenario comparisons`). `origin` is `https://github.com/waraywarayako/teraverse.git`. The remote was empty when checked with `git ls-remote`. Push was authorized by the owner but is currently blocked because Git Credential Manager has no usable GitHub credential for this repository; the owner is completing device sign-in. No force push was attempted.

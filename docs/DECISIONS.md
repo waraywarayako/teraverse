@@ -8,3 +8,4 @@
 - 2026-12-20: Store a full effective config with every result. Dashboard changes are per-run only. Future live config requires persisted versions, approval and rollback.
 - 2026-12-20: Compare a scenario or rule override against default rules using the same player count, month count and random seed. Report variant-minus-baseline deltas and retain both audit summaries. This is a local design experiment, not an automatic live rule change.
 - 2026-12-20: Model inactivity as a transparent monthly activity decline and revenue decline as a transparent collected-cash reduction while expenses remain due. These stress presets are explicitly labeled estimates.
+- 2026-12-20: Add a 25-unit activation/deactivation buffer and one-month cooldown to the monthly SOE planner as configurable sandbox defaults. Record each count change and forecast gap. Finite budget is a hard constraint that can override cooldown, with an explicit reason in the output.
