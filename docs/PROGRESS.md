@@ -1,5 +1,27 @@
 # PROGRESS
 
+## 2026-12-20 UTC — Codex, typed foundation and starter TG ledger
+
+Branch: `main`; verified starting commit and remote head: `ef3eb00509e498e7ba5ee88858a230481c7217bd`. The owner authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). This entry was prepared before its final commit and push; check `git log -1`, `git status --short --branch` and `git ls-remote origin refs/heads/main` for the final state.
+
+Milestone A is substantially advanced but **in progress**. Added project-local TypeScript 7.1.2 and Node types 24.19.5, shared contracts, and `allowJs`/`checkJs` validation of the existing Node sandbox. Added a separate Laravel 13.48.0/Sanctum 4.5.0 API foundation with hashed account registration/login, limited 30-day bearer tokens, profile and per-token logout, JSON validation and auth throttling. `npm run setup:server` prepares ignored local SQLite and runs migrations. MySQL and Redis remain unverified for the target stack.
+
+Milestone B remains **in progress**. Laravel registration now atomically issues 100,000 starter TG through a capped, idempotent double-entry ledger with origin tracking and zero eligibility. A protected wallet statement shows only the authenticated player's balance and postings; reconciliation detects account/posting mismatches. A cap-exhausted registration rolls back. No real payment, withdrawal, trading or conversion route was added. The existing Node economic sandbox remains a separate, working design tool.
+
+Files added or changed: root `package.json`/`package-lock.json`, `tsconfig.json`, `types/`, checked `src/` modules, `scripts/setup-server.js`, `server/` Laravel scaffold/API/migrations/tests, `.gitignore`, `README.md`, `CHANGELOG.md`, and the shared `docs/` architecture, rules, database, treasury, API, security, testing, deployment and handoff documents. Project-local `.env`, SQLite, `vendor/`, `node_modules/` and Composer cache are ignored.
+
+Verification on this machine:
+
+- `npm run check:env` — Node 24.22.1, npm 11.19.1, Git 2.55.0, PHP 8.4.15, Composer 2.10.2; MySQL and Redis CLIs absent from PATH.
+- `npm run typecheck` — passed with no diagnostics.
+- `npm test` — 13 passed, 0 failed, including deterministic 100,000-player/12-month aggregate simulation.
+- `cd server; php artisan test --compact` — 9 passed, 72 assertions, 0 failed on in-memory SQLite. Tests cover auth, capped starter issuance, rollback/idempotency/reconciliation, and user-scoped wallet statements.
+- `cd server; php vendor/bin/pint --test --format agent` — passed.
+- `cd server; php artisan route:list --path=api --except-vendor` — five expected auth/wallet routes.
+- `npm run setup:server` — passed on repeat run; `Nothing to migrate`.
+
+Next action: finish the verified Git commit/push, then implement server-authoritative market orders, inventory reservation and zero-sum settlement in one transaction with replay/concurrency tests. Preserve origin/eligibility rules. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-20 UTC — GitHub sync
 
 The owner completed Git Credential Manager device sign-in for `waraywarayako`. `git -c credential.username=waraywarayako push -u origin main` succeeded without force and created remote `main`. A subsequent `git ls-remote origin refs/heads/main` and `git rev-parse HEAD` both returned `575909c5f9ff3239661e5111cd3dfffb8a483b2c`; `git status --short --branch` showed clean `main...origin/main`. This is the verified head before this documentation-only handoff update. No deployment occurred.

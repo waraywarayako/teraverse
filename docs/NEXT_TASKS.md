@@ -1,15 +1,15 @@
 # NEXT_TASKS
 
-## Highest priority — finish Milestone A
+## Highest priority — continue Milestone A and B from the verified starter ledger
 
-1. Validate project-local installation of the preferred TypeScript toolchain and Laravel/MySQL support, then add typed API/simulation contracts and a real server authentication foundation. Keep the existing working Node sandbox as a verified reference until a tested migration exists. Do not expose the loopback dashboard as a production admin API.
-2. Turn the database proposal in `DATABASE.md` into reviewed migrations with transaction/idempotency tests, separate origin classes, explicit reservation accounts, and durable audit history. Add local setup scripts and example config without secrets.
+1. Add server-authoritative inventory, buy/sell orders and settled fills to Laravel, using reviewed migrations and one atomic transaction for reservation, inventory transfer and zero-sum TG postings. Add duplicate-request, rollback, self-trade and concurrent MySQL tests before exposing a player market. Maintain starter-origin restrictions and zero reward eligibility. The current ledger covers capped starter issuance and read-only statements only.
+2. Verify MySQL and Redis locally; test migration and transaction behavior on MySQL. Add explicit reservation accounts and durable audit history. Keep the working Node aggregate sandbox as a design reference until a tested migration exists. Add a first-party browser session/CSRF flow and role authorization before any production-facing UI/API.
 
 ## Continue Milestone B after that foundation
 
-3. Connect production-grade market order settlement, inventory reservation and TG postings in one atomic server transaction. Test concurrent duplicate requests, rollback and self/circular trading protections.
-4. Expand DEBS from one aggregate monthly adjustment to 15-minute intervals, distinct SOE inventory/orders/contracts, and transparent operating budget reports. The monthly planner already has configurable cooldown and activation/deactivation buffers; preserve those semantics. Add season/worker risk and benchmarked stress presets (downtime, duplicate delivery, abuse, chargebacks/provider outage).
-5. Extend the new baseline comparison with saved versioned rules, admin approval/audit flow, richer monthly trends, cash coverage and 7/30/90-day estimates. Keep simulation snapshots anonymized and never import real wallets.
+3. Expand DEBS from one aggregate monthly adjustment to 15-minute intervals, distinct SOE inventory/orders/contracts, and transparent operating budget reports. Preserve the existing configurable cooldown and activation/deactivation buffers. Add season/worker risk and benchmarked stress presets (downtime, duplicate delivery, abuse, chargebacks/provider outage).
+4. Extend baseline comparison with saved versioned rules, admin approval/audit flow, richer monthly trends, cash coverage and 7/30/90-day estimates. Keep simulation snapshots anonymized and never import real wallets.
+5. Start Milestone C only after an authoritative order/production slice is verified: expandable 2D map, starter lease, industry selection, timed worker task, production and inventory, and a persisted core loop. No playable world is present yet.
 
 ## Repository handoff
 

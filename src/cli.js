@@ -29,19 +29,24 @@ function parse(argv) {
 
 try {
   const { options, format, compare } = parse(process.argv.slice(2));
-  const result = compare ? compareSimulation(options) : runSimulation(options);
-  if (format === 'json') console.log(JSON.stringify(result, null, 2));
-  else if (compare) {
-    const columns = ['month', ...COMPARISON_METRICS.flatMap(metric => [`baseline_${metric}`, `variant_${metric}`, `delta_${metric}`])];
-    console.log(columns.join(','));
-    for (const month of result.months) console.log([month.month,
-      ...COMPARISON_METRICS.flatMap(metric => [month.baseline[metric], month.variant[metric], month.delta[metric]])].join(','));
-  }
-  else {
-    const columns = ['month', 'industry', 'players', 'demand', 'fundedDemandUnits', 'npcBudgetAllocationTG', 'playerOutput', 'activeSOEs', 'supply', 'priceTG', 'soldUnits', 'grossTG', 'shortageUnits', 'unservedDemandUnits', 'endingInventory', 'wasteUnits', 'balanceTG', 'eligibleTG', 'candidateTG'];
-    console.log(columns.join(','));
-    for (const row of result.rows) for (const industry of row.industries) {
-      console.log(columns.map(column => column === 'month' ? row.month : industry[column]).join(','));
+  if (compare) {
+    const result = compareSimulation(options);
+    if (format === 'json') console.log(JSON.stringify(result, null, 2));
+    else {
+      const columns = ['month', ...COMPARISON_METRICS.flatMap(metric => [`baseline_${metric}`, `variant_${metric}`, `delta_${metric}`])];
+      console.log(columns.join(','));
+      for (const month of result.months) console.log([month.month,
+        ...COMPARISON_METRICS.flatMap(metric => [month.baseline[metric], month.variant[metric], month.delta[metric]])].join(','));
+    }
+  } else {
+    const result = runSimulation(options);
+    if (format === 'json') console.log(JSON.stringify(result, null, 2));
+    else {
+      const columns = ['month', 'industry', 'players', 'demand', 'fundedDemandUnits', 'npcBudgetAllocationTG', 'playerOutput', 'activeSOEs', 'supply', 'priceTG', 'soldUnits', 'grossTG', 'shortageUnits', 'unservedDemandUnits', 'endingInventory', 'wasteUnits', 'balanceTG', 'eligibleTG', 'candidateTG'];
+      console.log(columns.join(','));
+      for (const row of result.rows) for (const industry of row.industries) {
+        console.log(columns.map(column => column === 'month' ? row.month : industry[column]).join(','));
+      }
     }
   }
 } catch (error) {

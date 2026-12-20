@@ -26,6 +26,8 @@ function summary(row) {
 }
 
 // Both runs use the same population, horizon and random seed. Only the selected scenario/config differs.
+/** @param {import('../types/contracts.js').SimulationRequest} options
+ *  @returns {import('../types/contracts.js').ComparisonReport} */
 export function compareSimulation(options = {}) {
   const baseline = runSimulation({ players: options.players, months: options.months, seed: options.seed });
   const variant = runSimulation(options);

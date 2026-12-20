@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — typed contracts and Laravel API foundation
+
+- Added project-local TypeScript typechecking and shared simulation/API contracts.
+- Scaffolded Laravel 13 with Sanctum authentication, local SQLite setup, and tested register/login/profile/logout endpoints.
+- Added a cross-platform local setup command and an auditable, capped starter TG ledger with authenticated player statements. Real payment and withdrawal routes remain absent.
+
 ## Unreleased — SOE balancing controls
 
 - Added configurable DEBS activation/deactivation buffers and cooldown.

@@ -1,6 +1,6 @@
 # Current sandbox rules
 
-All values below are simulation defaults in `src/config.js`, not production economic policy. Each run includes its effective config and seed. Real payments and withdrawals are hard-disabled.
+All values below are simulation defaults in `src/config.js`, not production economic policy. Each run includes its effective config and seed. Real payments and withdrawals are hard-disabled. The separate Laravel account API issues a capped 100,000 starter TG allocation on registration through a persisted ledger; that TG has `starter` origin and zero reward eligibility.
 
 Eight industry cohorts use the concept's illustrative player mix. Each month, cohort output is player count × capacity × seeded activity (70–90%). Demand is per-player baseline plus NPC baseline. NPC buyers start with a finite 25M TG budget, shared across industries each month; there is no replenishment. SOEs start with a finite 2M TG operating budget. The planner estimates funded demand plus 10% safety stock minus player output and inventory. Default activation/deactivation buffers are 25 units and the cooldown is one month after a change. The planner limits changes by per-industry/global cap, change limit and available budget; a funding shortage forces immediate scale-down even during cooldown. Every applied change records industry, prior/new count, forecast gap and reason.
 

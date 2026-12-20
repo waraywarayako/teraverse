@@ -3,6 +3,7 @@ export const INDUSTRIES = Object.freeze([
   'retail', 'construction', 'real-estate', 'utilities'
 ]);
 
+/** @type {Readonly<import('../types/contracts.js').SandboxConfig>} */
 export const DEFAULT_CONFIG = Object.freeze({
   version: 'sandbox-1',
   starterTG: 100_000,
@@ -44,6 +45,8 @@ export function integer(value, name, min = 0) {
   return value;
 }
 
+/** @param {Partial<import('../types/contracts.js').SandboxConfig>} input
+ *  @returns {Readonly<import('../types/contracts.js').SandboxConfig>} */
 export function validateConfig(input = {}) {
   const allowed = new Set(Object.keys(DEFAULT_CONFIG));
   for (const key of Object.keys(input)) if (!allowed.has(key)) throw new Error(`Unknown config key: ${key}`);

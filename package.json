@@ -2,11 +2,19 @@
   "name": "terraverse",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "check:env": "node scripts/check-env.js",
+    "setup:server": "node scripts/setup-server.js",
+    "typecheck": "tsc --noEmit",
     "test": "node --test",
     "simulate": "node src/cli.js",
     "sandbox": "node src/server.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
   }
 }

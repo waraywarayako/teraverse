@@ -13,7 +13,7 @@ export function createSandboxServer() {
         const html = await readFile(htmlPath);
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         res.end(html);
-      } else if (req.method === 'POST' && ['/api/simulate', '/api/compare'].includes(req.url)) {
+      } else if (req.method === 'POST' && ['/api/simulate', '/api/compare'].includes(req.url ?? '')) {
         if (req.headers['content-type'] !== 'application/json') throw new Error('Content-Type must be application/json');
         const chunks = [];
         let size = 0;

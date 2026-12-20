@@ -80,6 +80,8 @@ function safeTransfer(ledger, key, from, to, amount, reason) {
   return paid;
 }
 
+/** @param {import('../types/contracts.js').SimulationRequest} options
+ *  @returns {import('../types/contracts.js').SimulationReport} */
 export function runSimulation(options = {}) {
   const players = integer(options.players ?? 100, 'players', 1);
   const months = integer(options.months ?? 1, 'months', 1);
@@ -139,10 +141,11 @@ export function runSimulation(options = {}) {
         previous: previousPrice[i], maxChangeFraction: config.priceMaxChangeFraction });
       previousPrice[i] = price.priceTG;
       const buyBudget = Math.min(ledger.balance('npc:budget'), m.npcBudgetAllocationTG);
+      /** @type {ReturnType<typeof matchOrders>} */
       const matched = m.fundedDemandUnits && m.playerOutput + inventory[i] ? matchOrders(
         [{ id: `npc:${month}:${i}`, owner: 'npc', quantity: m.fundedDemandUnits, priceTG: price.priceTG, budgetTG: buyBudget }],
         [{ id: `players:${month}:${i}`, owner: `players:${i}`, quantity: m.playerOutput + inventory[i], priceTG: price.priceTG }]
-      ) : { fills: [] };
+      ) : { fills: [], unfilledBuy: [], unfilledSell: [] };
       const grossTG = matched.fills.reduce((sum, fill) => sum + fill.totalTG, 0);
       const soldUnits = matched.fills.reduce((sum, fill) => sum + fill.quantity, 0);
       if (grossTG) ledger.transfer(`sale:${month}:${i}`, 'npc:budget', `players:${i}:earned`, grossTG, 'NPC purchase with finite budget');
