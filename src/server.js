@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { runSimulation } from './simulation.js';
+import { compareSimulation } from './comparison.js';
 
 const htmlPath = fileURLToPath(new URL('../public/index.html', import.meta.url));
 
@@ -12,7 +13,7 @@ export function createSandboxServer() {
         const html = await readFile(htmlPath);
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         res.end(html);
-      } else if (req.method === 'POST' && req.url === '/api/simulate') {
+      } else if (req.method === 'POST' && ['/api/simulate', '/api/compare'].includes(req.url)) {
         if (req.headers['content-type'] !== 'application/json') throw new Error('Content-Type must be application/json');
         const chunks = [];
         let size = 0;
@@ -24,7 +25,7 @@ export function createSandboxServer() {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('JSON object required');
         for (const key of Object.keys(body)) if (!['players', 'months', 'seed', 'scenario', 'config'].includes(key)) throw new Error(`Unknown option: ${key}`);
-        const result = runSimulation(body);
+        const result = req.url === '/api/compare' ? compareSimulation(body) : runSimulation(body);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         res.end(JSON.stringify(result));
       } else {

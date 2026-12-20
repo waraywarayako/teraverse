@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — scenario comparison slice
+
+- Added same-seed baseline comparisons in the dashboard, API and CLI, with monthly deltas and CSV export.
+- Added declining activity and cash revenue stress presets plus a simulated quote demo config.
+- Added tests for comparison determinism, stress outcomes and CLI/API exports.
+
 ## Unreleased — foundation and first economic sandbox slice
 
 - Initialized a project-local Git repository.

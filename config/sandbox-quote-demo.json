@@ -1,0 +1,7 @@
+{
+  "version": "sandbox-quote-demo-1",
+  "cashCollectedCentavosPerMonth": 14000000,
+  "cashExpensesCentavosPerMonth": 4000000,
+  "enableSandboxEligibleEarnings": true,
+  "soeGlobalCap": 30
+}

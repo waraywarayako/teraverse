@@ -4,7 +4,10 @@ import { Ledger } from './ledger.js';
 import { SandboxTreasury } from './finance.js';
 
 const WEIGHTS = [25, 6, 8, 2, 4, 3, 1, 1];
-const SCENARIOS = Object.freeze(['baseline', 'no-revenue', 'demand-spike', 'agriculture-oversupply', 'logistics-shortage']);
+const SCENARIOS = Object.freeze([
+  'baseline', 'no-revenue', 'demand-spike', 'agriculture-oversupply',
+  'logistics-shortage', 'inactivity', 'revenue-decline'
+]);
 export { SCENARIOS };
 
 function rng(seed) {
@@ -89,7 +92,8 @@ export function runSimulation(options = {}) {
     const npcAvailable = ledger.balance('npc:budget');
     const npcBudgets = INDUSTRIES.map((_, i) => Math.floor(npcAvailable / INDUSTRIES.length) + (i < npcAvailable % INDUSTRIES.length ? 1 : 0));
     const metrics = INDUSTRIES.map((industry, i) => {
-      const activity = 0.7 + random() * 0.2;
+      const normalActivity = 0.7 + random() * 0.2;
+      const activity = scenario === 'inactivity' ? normalActivity * Math.max(0.1, 1 - 0.12 * (month - 1)) : normalActivity;
       let capacity = config.playerCapacityUnits;
       if (scenario === 'agriculture-oversupply' && industry === 'agriculture') capacity *= 2;
       if (scenario === 'logistics-shortage' && industry === 'logistics') capacity *= 0.25;
@@ -145,7 +149,9 @@ export function runSimulation(options = {}) {
         balanceTG, eligibleTG, operatingReserveTG: reserve.requiredTG, candidateTG: reserve.candidateTG,
         shortageUnits: Math.max(0, m.demand - supply), unservedDemandUnits: Math.max(0, m.demand - soldUnits - soe[i] * config.soeCapacityUnits) });
     }
-    const cashCollected = scenario === 'no-revenue' ? 0 : config.cashCollectedCentavosPerMonth;
+    const cashCollected = scenario === 'no-revenue' ? 0 : scenario === 'revenue-decline'
+      ? Math.floor(config.cashCollectedCentavosPerMonth * Math.max(0, 1 - 0.25 * (month - 1)))
+      : config.cashCollectedCentavosPerMonth;
     treasury.settleMonth(`cash:${month}`, cashCollected, config.cashExpensesCentavosPerMonth, config.rewardAllocationBasisPoints);
     ledger.reconcile(); treasury.reconcile();
     const eligibleCirculationTG = industryRows.reduce((sum, r) => sum + r.eligibleTG, 0);

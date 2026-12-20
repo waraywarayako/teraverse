@@ -22,6 +22,13 @@ test('local sandbox API returns simulated state and rejects unknown input', asyn
     const configuredResult = await configured.json();
     assert.equal(configuredResult.rows[0].totalActiveSOEs, 0);
     assert.equal(configuredResult.rows[0].industries.reduce((sum, row) => sum + row.saleTaxTG, 0), 0);
+    const compared = await fetch(`${base}/api/compare`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ players: 100, months: 3, seed: 1, config: { soeGlobalCap: 0 } }) });
+    assert.equal(compared.status, 200);
+    const comparison = await compared.json();
+    assert.equal(comparison.months.length, 3);
+    assert.ok(comparison.months.some(row => row.delta.totalActiveSOEs < 0));
+    assert.equal(comparison.variant.metadata.realWithdrawalsEnabled, false);
     const bad = await fetch(`${base}/api/simulate`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ config: { realPaymentsEnabled: true } }) });
     assert.equal(bad.status, 400);

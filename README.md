@@ -18,9 +18,12 @@ The CLI can produce reproducible JSON or CSV:
 
 ```powershell
 npm run simulate -- --players 1000 --months 3 --seed 7 --scenario no-revenue --format csv
+node src/cli.js --players 100 --months 3 --seed 4 --scenario revenue-decline --config config/sandbox-quote-demo.json --compare baseline --format csv
 ```
 
-Supported sizes: 1 to 100,000 players; 1, 3, 6 or 12 game months. The dashboard offers the requested standard sizes. Scenarios: `baseline`, `no-revenue`, `demand-spike`, `agriculture-oversupply`, `logistics-shortage`.
+Use `node src/cli.js` when redirecting CSV to a file so npm's command banner is omitted. `--config` loads a project-local JSON rule override; `--compare baseline` runs the default baseline with the same seed and produces monthly deltas. The dashboard compares each run with that baseline and exports both detailed and comparison CSV.
+
+Supported sizes: 1 to 100,000 players; 1, 3, 6 or 12 game months. The dashboard offers the requested standard sizes. Scenarios: `baseline`, `no-revenue`, `demand-spike`, `agriculture-oversupply`, `logistics-shortage`, `inactivity`, `revenue-decline`.
 
 ## Current boundary
 

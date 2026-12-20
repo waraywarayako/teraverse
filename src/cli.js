@@ -1,8 +1,11 @@
 import { runSimulation, SCENARIOS } from './simulation.js';
+import { compareSimulation, COMPARISON_METRICS } from './comparison.js';
+import { readFileSync } from 'node:fs';
 
 function parse(argv) {
   const options = {};
   let format = 'json';
+  let compare = false;
   for (let i = 0; i < argv.length; i += 2) {
     const flag = argv[i];
     const value = argv[i + 1];
@@ -12,17 +15,28 @@ function parse(argv) {
       options[flag.slice(2)] = Number(value);
     } else if (flag === '--scenario') options.scenario = value;
     else if (flag === '--format') format = value;
+    else if (flag === '--config') options.config = JSON.parse(readFileSync(value, 'utf8'));
+    else if (flag === '--compare') {
+      if (value !== 'baseline') throw new Error('--compare currently supports baseline only');
+      compare = true;
+    }
     else throw new Error(`Unknown option ${flag}`);
   }
   if (!['json', 'csv'].includes(format)) throw new Error('format must be json or csv');
   if (options.scenario && !SCENARIOS.includes(options.scenario)) throw new Error(`scenario must be ${SCENARIOS.join(', ')}`);
-  return { options, format };
+  return { options, format, compare };
 }
 
 try {
-  const { options, format } = parse(process.argv.slice(2));
-  const result = runSimulation(options);
+  const { options, format, compare } = parse(process.argv.slice(2));
+  const result = compare ? compareSimulation(options) : runSimulation(options);
   if (format === 'json') console.log(JSON.stringify(result, null, 2));
+  else if (compare) {
+    const columns = ['month', ...COMPARISON_METRICS.flatMap(metric => [`baseline_${metric}`, `variant_${metric}`, `delta_${metric}`])];
+    console.log(columns.join(','));
+    for (const month of result.months) console.log([month.month,
+      ...COMPARISON_METRICS.flatMap(metric => [month.baseline[metric], month.variant[metric], month.delta[metric]])].join(','));
+  }
   else {
     const columns = ['month', 'industry', 'players', 'demand', 'fundedDemandUnits', 'npcBudgetAllocationTG', 'playerOutput', 'activeSOEs', 'supply', 'priceTG', 'soldUnits', 'grossTG', 'shortageUnits', 'unservedDemandUnits', 'endingInventory', 'wasteUnits', 'balanceTG', 'eligibleTG', 'candidateTG'];
     console.log(columns.join(','));
