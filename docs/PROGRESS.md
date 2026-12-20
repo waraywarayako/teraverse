@@ -2,7 +2,7 @@
 
 ## 2026-12-20 UTC — Codex, typed foundation and starter TG ledger
 
-Branch: `main`; verified starting commit and remote head: `ef3eb00509e498e7ba5ee88858a230481c7217bd`. The owner authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). This entry was prepared before its final commit and push; check `git log -1`, `git status --short --branch` and `git ls-remote origin refs/heads/main` for the final state.
+Branch: `main`; last verified code commit: `2010fd6` (`Add typed sandbox contracts and capped starter ledger API`), based on prior remote head `ef3eb00509e498e7ba5ee88858a230481c7217bd`. The owner authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check `git log -1`, `git status --short --branch` and `git ls-remote origin refs/heads/main` for the final documentation commit and remote state.
 
 Milestone A is substantially advanced but **in progress**. Added project-local TypeScript 7.1.2 and Node types 24.19.5, shared contracts, and `allowJs`/`checkJs` validation of the existing Node sandbox. Added a separate Laravel 13.48.0/Sanctum 4.5.0 API foundation with hashed account registration/login, limited 30-day bearer tokens, profile and per-token logout, JSON validation and auth throttling. `npm run setup:server` prepares ignored local SQLite and runs migrations. MySQL and Redis remain unverified for the target stack.
 
@@ -20,7 +20,7 @@ Verification on this machine:
 - `cd server; php artisan route:list --path=api --except-vendor` — five expected auth/wallet routes.
 - `npm run setup:server` — passed on repeat run; `Nothing to migrate`.
 
-Next action: finish the verified Git commit/push, then implement server-authoritative market orders, inventory reservation and zero-sum settlement in one transaction with replay/concurrency tests. Preserve origin/eligibility rules. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+Next action: implement server-authoritative market orders, inventory reservation and zero-sum settlement in one transaction with replay/concurrency tests. Preserve origin/eligibility rules. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
 
 ## 2026-12-20 UTC — GitHub sync
 
