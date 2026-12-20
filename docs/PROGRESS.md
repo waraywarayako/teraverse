@@ -1,5 +1,9 @@
 # PROGRESS
 
+## 2026-12-20 UTC — GitHub sync
+
+The owner completed Git Credential Manager device sign-in for `waraywarayako`. `git -c credential.username=waraywarayako push -u origin main` succeeded without force and created remote `main`. A subsequent `git ls-remote origin refs/heads/main` and `git rev-parse HEAD` both returned `575909c5f9ff3239661e5111cd3dfffb8a483b2c`; `git status --short --branch` showed clean `main...origin/main`. This is the verified head before this documentation-only handoff update. No deployment occurred.
+
 ## 2026-12-20 UTC — Codex, DEBS balancing continuation
 
 Branch: `main`. Last verified code commit: `b5bdb00` (`Add budgeted SOE cooldown and decision audit`); prior comparison code commit `450780f`. `origin` remains `https://github.com/waraywarayako/teraverse.git`. The remote `main` branch was still absent on the latest `git ls-remote` check. Push remains blocked by missing Git Credential Manager authentication for an account with write access.

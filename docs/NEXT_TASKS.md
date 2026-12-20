@@ -13,6 +13,6 @@
 
 ## Repository handoff
 
-- Retry the owner-authorized `git push -u origin main` after Git Credential Manager device sign-in for an account with write access. The remote `main` branch was absent at the last check; do not force push if its history changes. Confirm the remote head matches local before reporting success. The existing `waraikobuot` credential returned HTTP 403.
+- `main` tracks `origin/main` at the owner-provided GitHub repository. Verify status and remote history before future pushes; keep work serial on this shared branch or use separate reviewed branches. No force push or deployment is authorized.
 
 Milestone C (playable world) remains unstarted. Real payments and withdrawals remain disabled pending explicit approval and documented review.
