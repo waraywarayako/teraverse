@@ -9,6 +9,10 @@
 
 3. Connect production-grade market order settlement, inventory reservation and TG postings in one atomic server transaction. Test concurrent duplicate requests, rollback and self/circular trading protections.
 4. Expand DEBS from one aggregate monthly adjustment to time intervals, cooldown/hysteresis, distinct SOE inventory/orders and transparent operating budget reports. Add season/worker risk and benchmarked stress presets (downtime, duplicate delivery, abuse, revenue decline, chargebacks/provider outage).
-5. Add scenario comparison, saved versioned rules and admin approval/audit flow; extend the dashboard with full monthly trends, cash coverage and CSV comparison. Keep simulation snapshots anonymized and never import real wallets.
+5. Extend the new baseline comparison with saved versioned rules, admin approval/audit flow, richer monthly trends, cash coverage and 7/30/90-day estimates. Keep simulation snapshots anonymized and never import real wallets.
+
+## Repository handoff
+
+- Retry the owner-authorized `git push -u origin main` after Git Credential Manager device sign-in. The initial remote was empty; do not force push if its history changes. Confirm the remote head matches local before reporting success.
 
 Milestone C (playable world) remains unstarted. Real payments and withdrawals remain disabled pending explicit approval and documented review.

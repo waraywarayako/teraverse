@@ -1,5 +1,24 @@
 # PROGRESS
 
+## 2026-12-20 UTC — Codex, Economic Simulation Sandbox continuation
+
+Branch: `main`. Last verified code commit: `450780f` (`Add sandbox scenario comparisons`). `origin` is `https://github.com/waraywarayako/teraverse.git`. The remote was empty when checked with `git ls-remote`. Push was authorized by the owner but is currently blocked because Git Credential Manager has no usable GitHub credential for this repository; the owner is completing device sign-in. No force push was attempted.
+
+Milestone B remains **in progress**. Added same-seed, same-population/month baseline comparisons in `src/comparison.js`, `POST /api/compare`, the local dashboard and the CLI. The report contains baseline/variant/delta per month and full variant state. Added `inactivity` and `revenue-decline` stress presets, `config/sandbox-quote-demo.json`, and comparison CSV export. No real-money feature was enabled. Milestone A production authentication/database/types and Milestone C playable world remain unstarted or incomplete as described below.
+
+Files changed: `src/{simulation,comparison,server,cli}.js`, `public/index.html`, `config/sandbox-quote-demo.json`, `test/{comparison,cli,server}.test.js`, `README.md`, `CHANGELOG.md`, `docs/{API,GAME_RULES,SIMULATION,TESTING}.md`, and the four shared handoff files.
+
+Verification:
+
+- `npm test` — 11 tests passed, 0 failed, including baseline determinism, stress effects, CLI CSV and comparison HTTP API.
+- `node src/cli.js --players 100000 --months 12 --seed 17 --scenario inactivity --compare baseline --format csv | Measure-Object -Line -Character` — completed, 13 lines and 2,869 characters.
+- `node src/cli.js --players 100 --months 3 --seed 4 --scenario revenue-decline --config config/sandbox-quote-demo.json --compare baseline --format csv` — completed with a header and three monthly rows; variant cash pool increased while baseline stayed at zero.
+- Inline dashboard `<script>` extracted from `public/index.html` and piped to `node --check` — no syntax error.
+- `git diff --cached --check` — no whitespace errors before commit `450780f`.
+- `git push -u origin main` — first attempt did not complete and was stopped; retry with interactive prompts disabled failed: `could not read Username for 'https://github.com'`. The owner was asked to sign in through Git Credential Manager.
+
+Next action: retry the authorized push after Git Credential Manager device sign-in, without forcing or overwriting remote history. Continue the highest priority unfinished foundation work (typed contracts, authenticated persistent API), then deepen sandbox interval/transaction mechanics and stress coverage. Keep the dashboard local until authentication exists.
+
 ## 2026-12-20 UTC — Codex
 
 Branch: `main`. Last verified code commit: `88f3d96` (`Harden sandbox finance and issuance limits`), following initial commit `b779480`. Initial workspace had only the supplied design/starter files and no Git repository or prior code. Git was initialized locally; no remote is configured and nothing was pushed.
