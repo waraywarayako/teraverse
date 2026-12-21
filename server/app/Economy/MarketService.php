@@ -13,6 +13,7 @@ class MarketService
         private readonly TerraGoldLedger $ledger,
         private readonly WheatInventoryCapacity $capacity,
         private readonly MarketTradeBlocks $tradeBlocks,
+        private readonly WheatMarketRules $wheatRules,
     ) {}
 
     public function place(User $user, string $side, string $productCode, int $unitPriceTG, int $quantity, string $requestKey): object
@@ -39,13 +40,10 @@ class MarketService
                     return $existing;
                 }
 
-                $maxOrders = config('game.market_max_orders_per_hour');
-                if (! is_int($maxOrders) || $maxOrders < 1 || $maxOrders > 10_000) {
-                    throw new RuntimeException('Invalid market velocity rule.');
-                }
+                $rules = $this->wheatRules->validateNewOrder($productCode, $unitPriceTG, $quantity);
                 $recentOrders = DB::table('market_orders')->where('owner_user_id', $user->id)
                     ->where('created_at', '>=', now()->subHour())->count();
-                if ($recentOrders >= $maxOrders) {
+                if ($recentOrders >= $rules['maxOrdersPerHour']) {
                     throw new RuntimeException('Market order velocity limit exceeded.');
                 }
 

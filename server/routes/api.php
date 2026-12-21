@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\MarketRulesController;
 use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\SupplyController;
 use App\Http\Controllers\WalletController;
@@ -17,6 +18,7 @@ Route::prefix('auth')->group(function (): void {
 });
 
 Route::get('/wallet/statement', [WalletController::class, 'statement'])->middleware('auth:sanctum');
+Route::get('/market/wheat/rules', [MarketRulesController::class, 'wheat'])->middleware('auth:sanctum');
 Route::get('/supply/wheat', [SupplyController::class, 'wheat'])->middleware('auth:sanctum');
 Route::post('/supply/wheat/purchase', [SupplyController::class, 'purchaseWheat'])
     ->middleware(['auth:sanctum', 'throttle:10,1']);

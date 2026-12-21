@@ -13,6 +13,7 @@ From the repository root, run `npm run setup:server` after `composer install --n
 - `GET /api/auth/me`: requires `Authorization: Bearer <token>` and returns public user fields.
 - `POST /api/auth/logout`: revokes the presented bearer token.
 - `GET /api/wallet/statement`: requires a `game:read` bearer token and returns only that player's available/reserved starter balances and ledger entries. Eligible TG is zero.
+- `GET /api/market/wheat/rules`: requires `game:read`; publishes current `market-3` wheat order bounds (1–200 TG/unit, up to 1,000 units), hourly limit, virtual tax/fee and inventory cap. There is no player order mutation route.
 - `GET /api/supply/wheat`: requires `game:read`; returns remaining NPC wheat stock and its current fixed 10 TG unit price.
 - `POST /api/supply/wheat/purchase`: requires `game:play`; accepts `quantity` (1–1,000) and `requestKey` (8–80 letters, digits, `_` or `-`). Moves finite wheat to the player and starter TG to a system account once per key. A replay returns the original receipt.
 - `GET /api/production/state`: requires `game:read`; returns the fixed wheat recipe, the player's two workers, recent jobs and wheat inventory.

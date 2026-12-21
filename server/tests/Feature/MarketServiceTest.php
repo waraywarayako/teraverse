@@ -60,7 +60,7 @@ class MarketServiceTest extends TestCase
         $market = app(MarketService::class);
 
         try {
-            $market->place($buyer, 'buy', 'wheat', 1_000_000, 1, 'too-expensive');
+            $market->place($buyer, 'buy', 'wheat', 200, 501, 'too-expensive');
             $this->fail('Expected insufficient TG.');
         } catch (RuntimeException $exception) {
             $this->assertSame('Insufficient Terra Gold balance.', $exception->getMessage());
@@ -154,7 +154,7 @@ class MarketServiceTest extends TestCase
             $market->place($buyer, 'buy', 'wheat', 10, 2, 'fee-buy-0001');
             $this->fail('Expected invalid fee configuration.');
         } catch (RuntimeException $exception) {
-            $this->assertSame('Invalid market fee configuration.', $exception->getMessage());
+            $this->assertSame('Invalid wheat market rules.', $exception->getMessage());
         }
 
         $this->assertDatabaseCount('market_orders', 1);
@@ -167,7 +167,7 @@ class MarketServiceTest extends TestCase
     {
         [, $buyer] = $this->playersWithWheat();
         $market = app(MarketService::class);
-        $first = $market->place($buyer, 'buy', 'wheat', 60_000, 1, 'reserve-first-1');
+        $first = $market->place($buyer, 'buy', 'wheat', 200, 300, 'reserve-first-1');
         $this->assertSame('open', $first->status);
         $this->assertSame(40_000, app(TerraGoldLedger::class)->starterBalance($buyer));
         $statement = app(TerraGoldLedger::class)->statement($buyer);
@@ -178,7 +178,7 @@ class MarketServiceTest extends TestCase
         $this->assertSame('player:'.$buyer->id.':starter:reserved', $statement['entries'][2]['accountKey']);
 
         try {
-            $market->place($buyer, 'buy', 'wheat', 60_000, 1, 'reserve-second');
+            $market->place($buyer, 'buy', 'wheat', 200, 300, 'reserve-second');
             $this->fail('Expected a second reservation to fail.');
         } catch (RuntimeException $exception) {
             $this->assertSame('Insufficient Terra Gold balance.', $exception->getMessage());
@@ -279,6 +279,34 @@ class MarketServiceTest extends TestCase
         $third = $market->place($buyer, 'buy', 'wheat', 10, 1, 'velocity-buy-03');
         $this->assertSame('open', $third->status);
         $this->assertDatabaseCount('market_orders', 3);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_published_price_and_quantity_limits_reject_new_orders_but_preserve_replay(): void
+    {
+        [, $buyer] = $this->playersWithWheat();
+        $market = app(MarketService::class);
+        foreach ([[201, 1, 'price-too-high'], [10, 1_001, 'quantity-too-high']] as [$price, $quantity, $key]) {
+            try {
+                $market->place($buyer, 'buy', 'wheat', $price, $quantity, $key);
+                $this->fail('Expected a published wheat market limit.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Order is outside published wheat market limits.', $exception->getMessage());
+            }
+        }
+        $this->assertDatabaseCount('market_orders', 0);
+        $this->assertSame(100_000, app(TerraGoldLedger::class)->starterBalance($buyer));
+
+        $valid = $market->place($buyer, 'buy', 'wheat', 20, 1, 'versioned-price-1');
+        config()->set('game.wheat_market_max_unit_price_tg', 10);
+        $this->assertSame($valid->id, $market->place($buyer, 'buy', 'wheat', 20, 1, 'versioned-price-1')->id);
+        try {
+            $market->place($buyer, 'buy', 'wheat', 20, 1, 'new-price-key');
+            $this->fail('Expected the new order to follow the current ceiling.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Order is outside published wheat market limits.', $exception->getMessage());
+        }
+        $this->assertDatabaseCount('market_orders', 1);
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 

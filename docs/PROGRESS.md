@@ -1,5 +1,24 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, published wheat market rules
+
+Branch: `main`; starting verified commit: `534b6a22b691637c9294c320fa7383a1797af34e` (`Record local test readiness`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final feature/documentation commits and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C playable world is unstarted. Added an authenticated read-only `GET /api/market/wheat/rules` endpoint backed by shared `WheatMarketRules`. New internal wheat orders must use 1–200 TG/unit and 1–1,000 units/order under version `market-3`. The response also publishes the hourly order limit, virtual sale tax/fee and wheat inventory ceiling. Exact idempotent replay is checked before the new-order rule, so a recorded order can still be retrieved after a later rule change. This is an early adjustable safety band, not an automatic market quote or approved live policy. No player order mutation route, real payment or withdrawal was added. Moved the browser-style unauthenticated 401 regression into a lightweight test; the focused test and full suites now pass after the prior machine-contention delay.
+
+Files changed: `server/app/Economy/{MarketService,WheatMarketRules}.php`, `server/app/Http/Controllers/MarketRulesController.php`, `server/config/game.php`, `server/routes/api.php`, `server/tests/Feature/{MarketRulesApiTest,MarketServiceTest,UnauthenticatedApiTest,AuthApiTest}.php`, `README.md`, `server/README.md`, `CHANGELOG.md`, and shared `docs/` API, rules, decisions, security, testing and handoff files. No dependency, migration or live finance feature was added.
+
+Verification on this machine:
+
+- Default SQLite: `cd server; php artisan test --compact` — 46 total, 38 passed, 8 MySQL-only skipped, 359 assertions, 0 failed.
+- Guarded isolated WAMP MySQL `terraverse_codex_test`: `cd server; php artisan test --compact` with `DB_CONNECTION=mysql`, `DB_DATABASE=terraverse_codex_test`, loopback host and local test credentials — 46 passed, 437 assertions, 0 failed.
+- Focused `php artisan test --compact --filter="MarketServiceTest|MarketRulesApiTest|UnauthenticatedApiTest"` — 15 passed, 133 assertions after updating the expected invalid-config error; the initial focused run found that test expectation and it was corrected. The isolated unauthenticated test also passed with 2 assertions.
+- `cd server; php artisan route:list --path=api --except-vendor` — 11 routes, including only the read-only market rules route.
+- Restarted the local API for owner testing: `GET /up` returned 200 and unauthenticated `GET /api/market/wheat/rules` returned 401; the local sandbox returned 200.
+- `cd server; php vendor/bin/pint --test --format agent` — passed; `npm run typecheck` — passed; `npm test` — 13 passed, 0 failed.
+
+Next action: calibrate the provisional wheat band against scenarios, add market price history/abuse detection and linked-account review, then broader lock-order and API authorization tests before exposing player orders. Keep developing the authoritative economy before Milestone C. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, local owner-test readiness and API guest response
 
 Branch: `main`; last live-verified code commit: `838154c1eb437d648bad5706792bd91a6672408b` (`Return 401 for unauthenticated API guests`), based on prior remote head `339f2bb678dd966d7b2cb77277f6f3c9fc404252`. The owner previously authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit, working tree and remote head before continuing.

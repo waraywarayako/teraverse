@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — published wheat market limits
+
+- Published versioned, read-only wheat order rules for authenticated players and enforced a provisional 1–200 TG/unit, 1,000-unit band on new internal orders.
+- Preserved exact order replay after a rule change and verified read ability, rollback and limits in SQLite/MySQL suites.
+- Closed the previously delayed unauthenticated API regression gate; the player order mutation API remains closed.
+
 ## Unreleased — local test readiness
 
 - Fixed unauthenticated API requests without a JSON `Accept` header to return 401 instead of a missing-login-route 500.
