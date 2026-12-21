@@ -2,7 +2,7 @@
 
 ## 2026-12-20 UTC — Codex, server-timed wheat production
 
-Branch: `main`; starting verified commit: `cceba17bc4df4c05381b72362c0ed97dba7ec205` (`Document MySQL concurrency and finite NPC wheat supply`). The owner authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check the latest commit, working tree and remote head before continuing.
+Branch: `main`; last verified code commit: `2edf2b4e92ec19f2d4f2e9e078d261d5943f8f8e` (`Add server-timed wheat production jobs`), based on prior remote head `cceba17bc4df4c05381b72362c0ed97dba7ec205`. The owner authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check the latest commit, working tree and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**. Added two starter workers per account, including migration backfill for existing accounts, and a server-authoritative `grow-wheat` job. An owned idle worker and 50 simulated starter TG start a 10-minute job producing 100 wheat. The database stores effective cost, output, rules version and ready time. Start requests use a player idempotency key; completion after server time credits inventory and releases the worker only once. The TG cost transfers into a system starter-origin operations account; reward eligibility remains zero. State, start and completion are authenticated API routes. A produced batch settled through the internal market in a backend test. This is an early production slice; land, equipment, inputs, storage limits, weather, automatic completion and the playable 2D world remain unfinished. No real-money route was enabled.
 
