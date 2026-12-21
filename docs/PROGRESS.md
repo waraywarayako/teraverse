@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, scheduled due wheat settlement
 
-Branch: `main`; starting verified commit: `be98d23ee3caf1be485f5341c0b4747b0c3407b7` (`Record market storage verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final feature and documentation commits, working tree and remote head before continuing.
+Branch: `main`; last verified code commit: `beba438c31dbb5c86b4539504266805477bc9299` (`Schedule due wheat job completion`), based on prior remote head `be98d23ee3caf1be485f5341c0b4747b0c3407b7`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit, working tree and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C playable world is unstarted. Added `production:complete-due`, a bounded Laravel command registered for every minute in `routes/console.php`. It selects pending jobs after their server ready and retry times and calls the same transactional one-time completion method as the authenticated route. A full-inventory job stays pending and receives a five-minute `next_attempt_at`; never-attempted jobs are scanned first. Manual completion can still succeed earlier if space becomes available. Successful completion clears retry time. Tests cover early rejection, automatic due settlement, one-time credit and capacity retry after a market sale frees space. The schedule is registered, but no persistent schedule runner, Redis queue, offline report or production monitoring has been deployed. Real-money payments and withdrawals remain disabled.
 
