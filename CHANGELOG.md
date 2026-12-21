@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — durable wheat review signals
+
+- Persisted repeated or two-way wheat trading-pair signals as idempotent review cases with append-only evidence events.
+- Registered an hourly local scan and added operator-only commands to scan and list open cases; scans never block accounts or change TG.
+
 ## Unreleased — wheat band scenario benchmark
 
 - Added a repeatable Node calibration report that reads the current Laravel wheat limits and compares them with seeded agriculture price proxies across seven scenarios and four population sizes.

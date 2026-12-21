@@ -1,5 +1,23 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, persisted wheat review evidence
+
+Branch: `main`; starting verified commit: `02ae3bc6268c6ce931eca65db75fb503c0728734` (`Record wheat band benchmark verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added `market_review_cases` and `market_review_events` with one case per unordered trading pair and one event per distinct evidence snapshot. Refactored the operator monitor so an hourly `market:scan-wheat --days=7` can persist all repeated or two-way pair signals, not just the top 20 displayed by the report. Same-evidence rescans are idempotent; new fills refresh the case and append evidence. `market:review-cases --limit=20` lists open cases locally. The scanner requires an operating Laravel scheduler; no runner is deployed. Cases do not block trading, change TG or reach a player API. There are no reviewer decisions or appeals yet. Real payments and withdrawals remain disabled.
+
+Files changed: `server/app/Economy/{WheatMarketMonitor,MarketReviewService}.php`, `server/database/migrations/2026_12_21_050000_create_market_review_cases.php`, `server/routes/console.php`, `server/tests/Feature/{MarketReviewServiceTest,MySqlMarketConcurrencyTest}.php`, `CHANGELOG.md`, `README.md`, `server/README.md`, and shared `docs/` API, architecture, database, decisions, rules, security, testing and handoff files. No dependency or player-facing market route was added.
+
+Verification on this machine:
+
+- Focused `php artisan test --compact --filter="MarketReviewServiceTest|MarketMonitorCommandTest"` on SQLite — 2 passed, 38 assertions.
+- Default SQLite full `cd server; php artisan test --compact` — 51 total, 43 passed, 8 MySQL-only skipped, 435 assertions, 0 failed.
+- Isolated guarded `terraverse_codex_test` MySQL focused review/monitor/legacy migration rollback — 3 passed, 41 assertions. Full MySQL suite — 51 passed, 514 assertions, 0 failed.
+- `cd server; php vendor/bin/pint --test --format agent` — passed. `php artisan schedule:list -vvv` showed minute production completion and hourly `market:scan-wheat --days=7`.
+- Local SQLite `php artisan migrate:status` showed only review-case migration pending; `php artisan migrate --force` applied it. The read-only `php artisan market:review-cases --limit=20` returned `[]`, and local API `/up` returned 200. Some initial verification commands waited under heavy unrelated PHP/Pest/PHPStan load; only our stalled commands were stopped, then the SQLite suite and schedule listing passed on retry.
+
+Next action: build role-restricted reviewer decisions, evidence inspection, appeal and audited block management before any enforcement. Add hidden-link/circular-ring detection and stress tests, then complete remaining Milestone B rules. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, reproducible wheat band proxy benchmark
 
 Branch: `main`; last verified feature commit: `03cfa906cabfa8128162f586a1bb6a92fae8184d` (`Benchmark wheat limits against seeded scenarios`), based on `8bb309a3f6bce152e97eb6dfdc38d219a4d95532`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.

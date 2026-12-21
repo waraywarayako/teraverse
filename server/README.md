@@ -28,3 +28,5 @@ For local automatic due-job settlement, run `php artisan schedule:work` in a sep
 See the root [concept](../docs/TERRAVERSE_GAME_CONCEPT.md), [architecture](../docs/ARCHITECTURE.md), and [progress](../docs/PROGRESS.md).
 
 For local calibration, `php artisan market:export-wheat-rules` exports the current published limits as JSON; from the repository root, `npm run calibrate:market` compares them with the aggregate agriculture proxy. For a manual trading-pair review report, run `php artisan market:monitor-wheat --days=7`. It reports repeated and two-way fill pairs to the operator only; it does not block accounts or change TG.
+
+`php artisan market:scan-wheat --days=7` records review cases and evidence events for flagged pairs. `php artisan market:review-cases --limit=20` lists open cases in the local operator console. The scan is registered hourly with Laravel's scheduler but runs only while a schedule runner is operating. Cases do not block trades or change balances; reviewer roles and decisions are pending.
