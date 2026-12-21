@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, narrow market reviewer decisions
 
-Branch: `main`; starting verified commit: `81540d1daf31729f8244500a6385d2a475529923` (`Record market review verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+Branch: `main`; last verified feature commit: `c4ad62a` (`Add scoped market reviewer dismissal workflow`), based on `81540d1daf31729f8244500a6385d2a475529923` (`Record market review verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added a narrow `market_reviewer` DB role, local/testing-only role grant/revoke command with reason events, and a `market:review` ability on new reviewer login tokens. `GET /api/admin/market/review-cases` and reasoned `POST /api/admin/market/review-cases/{case}/dismiss` require both a real scoped Sanctum bearer token and current reviewer role. Dismissals record actor/reason/evidence hash once; exact replay is idempotent, and a new fill reopens a dismissed case for review. The dismissal transaction locks the reviewer user row and checks the current role, so concurrent revocation is serialized with the decision. Role revocation blocks existing review tokens immediately. No account was granted the role on local data. There is no block approval, appeal, payment or withdrawal action.
 
