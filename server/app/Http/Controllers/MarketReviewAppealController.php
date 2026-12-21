@@ -82,7 +82,9 @@ class MarketReviewAppealController extends Controller
 
     public function decide(Request $request, int $appeal): JsonResponse
     {
-        if (! $this->authorized($request, 'market:review') || ! $this->roles->has($request->user())) {
+        if (! $this->authorized($request, 'market:appeal-decide')
+            || ! $this->roles->has($request->user())
+            || ! $this->roles->has($request->user(), MarketReviewerRoles::APPEAL_DECIDER)) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
         if (array_diff(array_keys($request->all()), ['decision', 'reason']) !== []) {
@@ -97,7 +99,7 @@ class MarketReviewAppealController extends Controller
             $reviewer = $request->user();
             $decided = $this->appeals->decide($reviewer, $appeal, $validated['decision'], $validated['reason']);
         } catch (RuntimeException $exception) {
-            if ($exception->getMessage() === 'Market reviewer role required.') {
+            if ($exception->getMessage() === 'Market appeal decider roles required.') {
                 return response()->json(['message' => 'Forbidden.'], 403);
             }
             if ($exception->getMessage() === 'Market review appeal not found.') {

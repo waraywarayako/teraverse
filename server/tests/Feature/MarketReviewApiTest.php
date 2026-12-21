@@ -15,6 +15,42 @@ class MarketReviewApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_local_appeal_decider_grant_is_audited_and_login_scopes_the_token(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'appeal-decider@example.com',
+            'password' => Hash::make('a-long-test-password'),
+        ]);
+        $command = ['email' => $user->email, 'action' => 'grant',
+            '--role' => 'market_appeal_decider', '--reason' => 'Local appeal decision grant'];
+        $this->assertSame(0, Artisan::call('market:reviewer-role', $command));
+        $this->assertDatabaseHas('role_assignment_events', [
+            'user_id' => $user->id, 'role_code' => 'market_appeal_decider', 'action' => 'granted',
+        ]);
+        $this->postJson('/api/auth/login', [
+            'email' => $user->email, 'password' => 'a-long-test-password',
+        ])->assertOk();
+        $this->assertNotContains('market:appeal-decide', $user->tokens()->latest('id')->firstOrFail()->abilities);
+
+        $this->assertSame(0, Artisan::call('market:reviewer-role', [
+            'email' => $user->email, 'action' => 'grant', '--reason' => 'Local reviewer grant',
+        ]));
+        $this->postJson('/api/auth/login', [
+            'email' => $user->email, 'password' => 'a-long-test-password',
+        ])->assertOk();
+        $abilities = $user->tokens()->latest('id')->firstOrFail()->abilities;
+        $this->assertContains('market:review', $abilities);
+        $this->assertContains('market:appeal-decide', $abilities);
+        $this->assertSame(0, Artisan::call('market:reviewer-role', [
+            'email' => $user->email, 'action' => 'revoke', '--role' => 'market_appeal_decider',
+            '--reason' => 'Local decision revoke',
+        ]));
+        $this->assertSame(1, Artisan::call('market:reviewer-role', [
+            'email' => $user->email, 'action' => 'grant', '--role' => 'unknown',
+            '--reason' => 'Unsupported role attempt',
+        ]));
+    }
+
     public function test_only_a_current_reviewer_role_and_bearer_ability_can_dismiss_a_case_once(): void
     {
         $this->withoutMiddleware(ThrottleRequests::class);

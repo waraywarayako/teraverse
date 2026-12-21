@@ -122,8 +122,9 @@ class MarketReviewAppeals
 
         return DB::transaction(function () use ($reviewer, $appealId, $decision, $reason): object {
             if (DB::table('users')->where('id', $reviewer->id)->lockForUpdate()->first() === null
-                || ! $this->roles->has($reviewer)) {
-                throw new RuntimeException('Market reviewer role required.');
+                || ! $this->roles->has($reviewer)
+                || ! $this->roles->has($reviewer, MarketReviewerRoles::APPEAL_DECIDER)) {
+                throw new RuntimeException('Market appeal decider roles required.');
             }
             $initial = DB::table('market_review_appeals')->where('id', $appealId)->first();
             if ($initial === null) {

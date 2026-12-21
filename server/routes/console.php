@@ -75,7 +75,7 @@ Artisan::command('market:review-cases {--limit=20}', function () {
     return 0;
 })->purpose('List open market review cases in the local operator console');
 
-Artisan::command('market:reviewer-role {email} {action} {--reason=}', function () {
+Artisan::command('market:reviewer-role {email} {action} {--role=market_reviewer} {--reason=}', function () {
     if (! in_array(app()->environment(), ['local', 'testing'], true)) {
         $this->error('Market reviewer role changes are limited to local development.');
 
@@ -83,10 +83,13 @@ Artisan::command('market:reviewer-role {email} {action} {--reason=}', function (
     }
     $email = Str::lower(trim($this->argument('email')));
     $action = $this->argument('action');
+    $roleCode = $this->option('role');
     $reason = $this->option('reason');
     if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255
-        || ! in_array($action, ['grant', 'revoke'], true) || ! is_string($reason)) {
-        $this->error('Provide an existing email, grant|revoke and --reason with 8–120 plain characters.');
+        || ! in_array($action, ['grant', 'revoke'], true)
+        || ! in_array($roleCode, [MarketReviewerRoles::REVIEWER, MarketReviewerRoles::APPEAL_DECIDER], true)
+        || ! is_string($reason)) {
+        $this->error('Provide an existing email, grant|revoke, a supported --role and --reason with 8–120 plain characters.');
 
         return 1;
     }
@@ -98,13 +101,16 @@ Artisan::command('market:reviewer-role {email} {action} {--reason=}', function (
     }
     try {
         $roles = app(MarketReviewerRoles::class);
-        $changed = $action === 'grant' ? $roles->grant($user, $reason) : $roles->revoke($user, $reason);
+        $changed = $action === 'grant'
+            ? $roles->grant($user, $reason, $roleCode)
+            : $roles->revoke($user, $reason, $roleCode);
     } catch (RuntimeException $exception) {
         $this->error($exception->getMessage());
 
         return 1;
     }
-    $this->line(json_encode(['userId' => $user->id, 'action' => $action, 'changed' => $changed], JSON_THROW_ON_ERROR));
+    $this->line(json_encode(['userId' => $user->id, 'role' => $roleCode, 'action' => $action,
+        'changed' => $changed], JSON_THROW_ON_ERROR));
 
     return 0;
 })->purpose('Grant or revoke the local-only market reviewer role with an audit event');

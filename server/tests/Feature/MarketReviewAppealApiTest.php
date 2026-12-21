@@ -127,11 +127,12 @@ class MarketReviewAppealApiTest extends TestCase
         $roles = app(MarketReviewerRoles::class);
         foreach ([$first, $maker, $checker, $independent] as $reviewer) {
             $roles->grant($reviewer, 'Local appeal review grant');
+            $roles->grant($reviewer, 'Local appeal decision grant', MarketReviewerRoles::APPEAL_DECIDER);
         }
-        $firstToken = $first->createToken('review', ['market:review'])->plainTextToken;
-        $makerToken = $maker->createToken('review', ['market:review'])->plainTextToken;
-        $checkerToken = $checker->createToken('review', ['market:review'])->plainTextToken;
-        $independentToken = $independent->createToken('review', ['market:review'])->plainTextToken;
+        $firstToken = $first->createToken('review', ['market:review', 'market:appeal-decide'])->plainTextToken;
+        $makerToken = $maker->createToken('review', ['market:review', 'market:appeal-decide'])->plainTextToken;
+        $checkerToken = $checker->createToken('review', ['market:review', 'market:appeal-decide'])->plainTextToken;
+        $independentToken = $independent->createToken('review', ['market:review', 'market:appeal-decide'])->plainTextToken;
         $path = '/api/admin/market/review-appeals/'.$firstAppeal->id.'/decision';
         $decision = ['decision' => 'accepted', 'reason' => 'Appeal evidence supports withdrawal'];
         $this->postJson($path, $decision)->assertUnauthorized();
@@ -197,7 +198,9 @@ class MarketReviewAppealApiTest extends TestCase
         [, $proposalId] = $this->approvedProposal($first, $second, $maker, $checker);
         $appeal = app(MarketReviewAppeals::class)->appeal($first, $proposalId, 'These were ordinary wheat sales.');
         app(MarketReviewerRoles::class)->grant($independent, 'Local appeal review grant');
-        $token = $independent->createToken('review', ['market:review'])->plainTextToken;
+        app(MarketReviewerRoles::class)->grant($independent, 'Local appeal decision grant',
+            MarketReviewerRoles::APPEAL_DECIDER);
+        $token = $independent->createToken('review', ['market:review', 'market:appeal-decide'])->plainTextToken;
         $this->withToken($token)->postJson('/api/admin/market/review-appeals/'.$appeal->id.'/decision', [
             'decision' => 'denied', 'reason' => 'Recorded evidence remains consistent',
         ])->assertOk()->assertJsonPath('status', 'denied');
@@ -209,6 +212,38 @@ class MarketReviewAppealApiTest extends TestCase
             ->assertJsonPath('notices.0.status', 'review-recommendation')
             ->assertJsonPath('notices.0.appealStatus', 'denied')
             ->assertJsonPath('notices.0.appealDecisionReason', 'Recorded evidence remains consistent');
+    }
+
+    public function test_appeal_decision_requires_both_current_roles_and_the_dedicated_token_ability(): void
+    {
+        $first = User::factory()->create();
+        $second = User::factory()->create();
+        $maker = User::factory()->create();
+        $checker = User::factory()->create();
+        $decider = User::factory()->create();
+        [, $proposalId] = $this->approvedProposal($first, $second, $maker, $checker);
+        $appeal = app(MarketReviewAppeals::class)->appeal($first, $proposalId, 'These were ordinary wheat sales.');
+        $roles = app(MarketReviewerRoles::class);
+        $roles->grant($decider, 'Local reviewer grant');
+        $reviewToken = $decider->createToken('review', ['market:review'])->plainTextToken;
+        $decisionToken = $decider->createToken('decision', ['market:review', 'market:appeal-decide'])->plainTextToken;
+        $path = '/api/admin/market/review-appeals/'.$appeal->id.'/decision';
+        $payload = ['decision' => 'denied', 'reason' => 'Recorded evidence remains consistent'];
+        $this->withToken($decisionToken)->postJson($path, $payload)->assertForbidden();
+        $roles->grant($decider, 'Local decision grant', MarketReviewerRoles::APPEAL_DECIDER);
+        Auth::forgetGuards();
+        $this->withToken($reviewToken)->postJson($path, $payload)->assertForbidden();
+        Auth::forgetGuards();
+        $this->withToken($decisionToken)->postJson($path, $payload)->assertOk()
+            ->assertJsonPath('status', 'denied');
+        $roles->revoke($decider, 'Local decision revoke', MarketReviewerRoles::APPEAL_DECIDER);
+        Auth::forgetGuards();
+        $this->withToken($decisionToken)->postJson($path, $payload)->assertForbidden();
+        $this->assertDatabaseHas('role_assignment_events', [
+            'user_id' => $decider->id, 'role_code' => MarketReviewerRoles::APPEAL_DECIDER,
+            'action' => 'revoked',
+        ]);
+        $this->assertDatabaseCount('market_trade_blocks', 0);
     }
 
     /** @return array{int, int} */

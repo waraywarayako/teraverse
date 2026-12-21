@@ -81,6 +81,9 @@ class AuthController extends Controller
         $abilities = ['game:read', 'game:play'];
         if ($this->reviewerRoles->has($user)) {
             $abilities[] = 'market:review';
+            if ($this->reviewerRoles->has($user, MarketReviewerRoles::APPEAL_DECIDER)) {
+                $abilities[] = 'market:appeal-decide';
+            }
         }
 
         return response()->json([
