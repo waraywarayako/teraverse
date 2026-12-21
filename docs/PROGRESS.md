@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, published wheat market rules
 
-Branch: `main`; starting verified commit: `534b6a22b691637c9294c320fa7383a1797af34e` (`Record local test readiness`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final feature/documentation commits and remote head before continuing.
+Branch: `main`; last verified feature commit: `2f08d21893a92e1156bee2dabbac7973f7d43312` (`Publish wheat market order limits`), based on `534b6a22b691637c9294c320fa7383a1797af34e`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C playable world is unstarted. Added an authenticated read-only `GET /api/market/wheat/rules` endpoint backed by shared `WheatMarketRules`. New internal wheat orders must use 1–200 TG/unit and 1–1,000 units/order under version `market-3`. The response also publishes the hourly order limit, virtual sale tax/fee and wheat inventory ceiling. Exact idempotent replay is checked before the new-order rule, so a recorded order can still be retrieved after a later rule change. This is an early adjustable safety band, not an automatic market quote or approved live policy. No player order mutation route, real payment or withdrawal was added. Moved the browser-style unauthenticated 401 regression into a lightweight test; the focused test and full suites now pass after the prior machine-contention delay.
 
