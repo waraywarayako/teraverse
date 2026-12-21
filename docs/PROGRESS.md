@@ -2,7 +2,7 @@
 
 ## 2026-12-20 UTC — Codex, MySQL concurrency and finite NPC wheat supply
 
-Branch: `main`; verified starting commit and remote head: `ab89a5697c23e250d892db3ba3813277d375bb5d`. The owner authorized continued work and a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). After the code commit, record its hash here and verify the final remote head with Git.
+Branch: `main`; last verified code commit: `74903ea` (`Add finite NPC wheat supply and MySQL race tests`), based on prior remote head `ab89a5697c23e250d892db3ba3813277d375bb5d`. The owner authorized continued work and a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check `git log -1`, `git status --short --branch` and `git ls-remote origin refs/heads/main` for the final documentation commit and remote state.
 
 Milestone A and B remain **in progress**. Confirmed local WAMP MySQL 8.4.7 is running and PHP has `pdo_mysql`. Created a new isolated `terraverse_codex_test` database after confirming no TerraVerse database existed; no existing database was reused. Added real multi-process MySQL tests for two buyers competing for one wheat unit, simultaneous replay of one market order, and simultaneous replay of one NPC wheat purchase. The tests require that exact database name and reset only its schema before/after each concurrency case. A first full MySQL run exposed cross-test state from a previously open order/purchase; that test-isolation issue was corrected and the full suite then passed. `MarketService` now returns the original order after a concurrent unique-key race.
 
