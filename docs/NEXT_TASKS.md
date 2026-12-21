@@ -1,5 +1,10 @@
 # NEXT_TASKS
 
+## Owner test available now
+
+- Open the local [Economic Simulation Sandbox](http://127.0.0.1:4173/) while the Node process is running. Select 100 simulated players, one month and `Baseline`, then click `Run and compare`. Try `Demand spike` with the same seed and inspect baseline deltas; use the JSON/CSV export buttons. This is the aggregate economy tool, not a playable 2D game.
+- The local Laravel API health URL is `http://127.0.0.1:8000/up`; authenticated production/wallet testing currently needs an API client and test account. A live unauthenticated request to `/api/production/state` returned 401 after the guest redirect fix. Build a safe first-party test flow only after browser session/CSRF design.
+
 ## Highest priority — continue Milestone A and B from the verified starter ledger
 
 1. Finish market readiness before player order routes: design approved management and automatic detection for related-account/circular trades, product-specific price controls, broader lock-order stress and API authorization/rate limits. Internal pair blocks now prevent matching recorded accounts; a 100-order rolling-hour limit and storage reservations are implemented and tested, including two-process MySQL races. This does not yet detect undisclosed linked accounts or multi-account trading rings. There is still no warehouse/plot storage model. Wheat comes from the finite depot or early timed jobs without plot, equipment, input-material or weather checks.

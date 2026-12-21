@@ -1,5 +1,22 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, local owner-test readiness and API guest response
+
+Branch: `main`; starting verified commit: `339f2bb678dd966d7b2cb77277f6f3c9fc404252` (`Record scheduled production verification`). The owner previously authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final feature and documentation commits, working tree and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C's playable 2D world is unstarted. Started local Node sandbox and Laravel API services for owner testing. A browser-style unauthenticated request to `/api/production/state` exposed a 500 because Laravel tried to redirect to an undefined `login` route. Configured the guest redirect to `null` while preserving API JSON exception rendering, and added a focused regression test. The live endpoint now returns 401. No account, game balance, production job, real payment or withdrawal was created in this smoke test. The user can test the current aggregate dashboard; it is not yet a playable game.
+
+Files changed: `server/bootstrap/app.php`, `server/tests/Feature/AuthApiTest.php`, `CHANGELOG.md`, and shared `docs/{API,DECISIONS,KNOWN_ISSUES,NEXT_TASKS,PROGRESS,TESTING}.md` files. No dependency or production data changed.
+
+Verification on this machine:
+
+- `GET http://127.0.0.1:4173/` — 200. Live `POST /api/simulate` with 100 players, one month, seed 1 and baseline scenario returned `metadata`, `rows` and `audit`.
+- `GET http://127.0.0.1:8000/up` — 200. Unauthenticated `GET /api/production/state` without a JSON `Accept` header returned 500 before the fix and 401 after it.
+- `cd server; php vendor/bin/pint --test --format agent` — passed.
+- `cd server; php artisan test --compact --filter=AuthApiTest`, single-test compact retry and `php vendor/bin/phpunit --filter=AuthApiTest --debug` — stalled during test setup while many unrelated PHP/Pest/PHPStan processes were active; each was stopped. The new regression assertion has **not** passed an automated test yet. The preceding session's full SQLite/MySQL suites passed before this change. Rerun the focused test and full Laravel suites when the machine is idle.
+
+Next action: let the owner try the local aggregate sandbox and gather feedback. Rerun the auth regression and full Laravel suites, then continue market safeguards, operational scheduler work and the first playable 2D slice in milestone order. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, scheduled due wheat settlement
 
 Branch: `main`; last verified code commit: `beba438c31dbb5c86b4539504266805477bc9299` (`Schedule due wheat job completion`), based on prior remote head `be98d23ee3caf1be485f5341c0b4747b0c3407b7`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit, working tree and remote head before continuing.

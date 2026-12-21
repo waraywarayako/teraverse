@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — local test readiness
+
+- Fixed unauthenticated API requests without a JSON `Accept` header to return 401 instead of a missing-login-route 500.
+- Verified the local sandbox dashboard and Laravel health endpoint, and a live baseline simulation request.
+
 ## Unreleased — scheduled wheat completion
 
 - Added a minute-based Laravel command that settles due wheat jobs through the existing one-time production transaction.

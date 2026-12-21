@@ -66,6 +66,12 @@ class AuthApiTest extends TestCase
         $this->withToken($otherToken)->getJson('/api/auth/me')->assertOk();
     }
 
+    public function test_unauthenticated_api_without_json_accept_returns_401(): void
+    {
+        $this->get('/api/production/state')->assertUnauthorized()
+            ->assertJsonPath('message', 'Unauthenticated.');
+    }
+
     public function test_registration_validation_and_authentication_boundary(): void
     {
         $this->getJson('/api/auth/me')->assertUnauthorized();
