@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, reviewer fill evidence drill-down
 
-Branch: `main`; starting verified remote commit: `0f279938935901eb05edb32a37a8997e2081ab88` (`Record reviewer workflow verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Record and verify the final feature/documentation commits and remote head before continuing.
+Branch: `main`; last verified feature commit: `3df2e8a` (`Add reviewer-only wheat fill evidence`), based on starting verified remote commit `0f279938935901eb05edb32a37a8997e2081ab88` (`Record reviewer workflow verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added `GET /api/admin/market/review-cases/{case}/evidence` for current `market_reviewer` accounts with a real `market:review` bearer token. It reads actual settled wheat fills from the captured UTC scan period and pair, capped by the event's last fill ID. Pages are limited to 100 rows; continuation requires `beforeId` and the returned `evidenceHash`, allowing review of the same historical snapshot after a later scan. It exposes buyer/seller/order IDs, quantities and TG amounts only to the reviewer route. No block, penalty, trade, wallet, payment or withdrawal action was added. No local user received the reviewer role.
 
