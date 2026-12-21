@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — governed market role requests
+
+- Added a bearer-token-and-role-gated API for two distinct administrators to propose and decide reviewer, proposal-approver and appeal-decider role changes.
+- Recorded request and checker IDs in role assignment audits; no administrator is assigned by migration, and the API cannot change its own administrator role. No market enforcement is added.
+
 ## Unreleased — scoped proposal approval permission
 
 - Added a separate `market_proposal_approver` role and `market:proposal-decide` token ability for approve/reject decisions. Both the reviewer and proposal approver roles must remain assigned to the checker.

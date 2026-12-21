@@ -1,5 +1,21 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, two-administrator market role requests
+
+Branch: `main`; feature commit: `2827186` (`Add two-administrator market role requests`), based on verified remote commit `0a45e35e6b219cd6a9ff83ab73b1c4017a92f1e8` (`Document proposal approver scope and verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final documentation commit, remote head and clean tree before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added an unassigned `market_role_admin` DB role and `market:roles` token ability; new admin login tokens omit game play abilities. A current bearer-scoped administrator can create a bounded, idempotent grant/revoke request for reviewer, proposal-approver or appeal-decider roles; a different current administrator can approve or reject it. Neither actor may target itself or an administrator, and the API cannot change the admin role. Approved changes record whether an assignment changed and link the assignment event to the deciding actor and request ID. Rejected requests change no role. Local-only role grants remain for test/bootstrap; a trusted production administrator bootstrap and operational review are still needed. No user role assignment, active block, player order, TG, inventory, payment or withdrawal mutation was added by migration. No local user received the admin role.
+
+Files changed: `server/database/migrations/2026_12_21_120000_create_market_role_change_requests.php`, `server/app/Economy/{MarketReviewerRoles,MarketRoleChangeRequests}.php`, `server/app/Http/Controllers/{AuthController,MarketRoleChangeController}.php`, `server/routes/{api,console}.php`, `server/tests/Feature/{MarketRoleChangeApiTest,MySqlMarketConcurrencyTest}.php`, `CHANGELOG.md`, `server/README.md`, and shared API, architecture, database, decisions, rules, security, testing and handoff docs. No dependency or player order route was added.
+
+Verification on this machine:
+
+- Focused SQLite `cd server; php artisan test --compact --filter="MarketRoleChangeApiTest|MarketReviewApiTest|test_capacity_migration_backfills_existing_open_buy_orders"` — 6 total, 5 passed, 1 MySQL-only skipped, 97 assertions. After narrowing admin login token abilities, focused `--filter="MarketRoleChangeApiTest|AuthApiTest"` — 8 passed, 98 assertions. Final full SQLite `cd server; php artisan test --compact` after the decision-time admin-target regression — 62 total, 54 passed, 8 MySQL-only skipped, 677 assertions, 0 failed.
+- Guarded isolated MySQL `terraverse_codex_test` focused role/reviewer/proposal/appeal/twelve-migration rollback filter — 12 passed, 214 assertions. Final full guarded MySQL `cd server; php artisan test --compact` with isolated connection variables after the token and target checks — 62 passed, 756 assertions, 0 failed.
+- `cd server; php vendor/bin/pint --test --format agent` — passed after the token adjustment. `cd server; php artisan migrate --force` applied the additive role-request/admin-role migration to local SQLite without assigning a user role. `cd server; php artisan route:list --path=api/admin/market/role-requests --json` listed three Sanctum-protected, throttled routes. `git diff --check` passed; pre-push `origin/main` matched the starting commit.
+
+Next action: reviewed production administrator bootstrap and operational role governance, then governed enforcement/reversible release, notice delivery, linked-account/ring detection and wheat-specific calibration before player order routes. Continue market-scale stress, offline economy and Milestone C. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, scoped market proposal approval permission
 
 Branch: `main`; feature commit: `081d1eb` (`Scope market proposal decisions to approvers`), based on verified remote commit `25edda8f3c5258250a23ccd78c59b6e67f2dccda` (`Document scoped appeal decision permission`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final documentation commit, remote head and clean tree before continuing.
