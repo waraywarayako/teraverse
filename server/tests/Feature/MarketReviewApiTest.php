@@ -38,12 +38,15 @@ class MarketReviewApiTest extends TestCase
         ]);
         $path = '/api/admin/market/review-cases';
         $this->getJson($path)->assertUnauthorized();
+        $this->getJson($path.'/'.$caseId.'/evidence')->assertUnauthorized();
         $this->postJson($path.'/'.$caseId.'/dismiss', ['reason' => 'False positive review'])->assertUnauthorized();
 
         $gameOnly = $reviewer->createToken('game-only', ['game:read', 'game:play'])->plainTextToken;
         $reviewOnly = $reviewer->createToken('review-only', ['market:review'])->plainTextToken;
         Auth::forgetGuards();
         $this->withToken($reviewOnly)->getJson($path)->assertForbidden();
+        Auth::forgetGuards();
+        $this->withToken($reviewOnly)->getJson($path.'/'.$caseId.'/evidence')->assertForbidden();
 
         $this->assertSame(0, Artisan::call('market:reviewer-role', [
             'email' => 'REVIEWER@example.com', 'action' => 'grant', '--reason' => 'Local reviewer test grant',
@@ -53,6 +56,8 @@ class MarketReviewApiTest extends TestCase
         ]);
         Auth::forgetGuards();
         $this->withToken($gameOnly)->getJson($path)->assertForbidden();
+        Auth::forgetGuards();
+        $this->withToken($gameOnly)->getJson($path.'/'.$caseId.'/evidence')->assertForbidden();
 
         $token = $this->postJson('/api/auth/login', [
             'email' => 'reviewer@example.com', 'password' => 'a-long-test-password',
@@ -63,6 +68,16 @@ class MarketReviewApiTest extends TestCase
             ->assertJsonCount(1, 'cases')
             ->assertJsonPath('cases.0.id', $caseId)
             ->assertJsonPath('cases.0.reasons.0', 'repeated-pair');
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path.'/'.$caseId.'/evidence')->assertStatus(409);
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path.'/'.$caseId.'/evidence?limit=0')->assertUnprocessable();
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path.'/'.$caseId.'/evidence?beforeId=2')->assertUnprocessable();
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path.'/'.$caseId.'/evidence?bad=1')->assertUnprocessable();
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path.'/999999/evidence')->assertNotFound();
         Auth::forgetGuards();
         $this->withToken($token)->getJson($path.'?owner=1')->assertUnprocessable();
         Auth::forgetGuards();
@@ -103,5 +118,7 @@ class MarketReviewApiTest extends TestCase
         ]);
         Auth::forgetGuards();
         $this->withToken($token)->getJson($path)->assertForbidden();
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path.'/'.$caseId.'/evidence')->assertForbidden();
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Economy;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -104,6 +106,81 @@ class MarketReviewService
                 'reasons' => json_decode($case->reasons, true, flags: JSON_THROW_ON_ERROR),
                 'updatedAt' => $case->updated_at,
             ])->all();
+    }
+
+    /** @return array<string, mixed> */
+    public function evidence(int $caseId, int $limit, ?int $beforeId, ?string $evidenceHash = null): array
+    {
+        if ($caseId < 1 || $limit < 1 || $limit > 100 || ($beforeId !== null && $beforeId < 1)
+            || ($beforeId !== null && $evidenceHash === null)
+            || ($evidenceHash !== null && ! preg_match('/^[a-f0-9]{64}$/', $evidenceHash))) {
+            throw new RuntimeException('Invalid market review evidence query.');
+        }
+        $case = DB::table('market_review_cases')->where('id', $caseId)->first();
+        if ($case === null) {
+            throw new RuntimeException('Market review case not found.');
+        }
+        $event = DB::table('market_review_events')->where('case_id', $caseId)
+            ->where('evidence_hash', $evidenceHash ?? $case->evidence_hash)->first();
+        if ($event === null) {
+            throw new RuntimeException('Market review evidence snapshot is unavailable.');
+        }
+        $start = CarbonImmutable::parse($event->as_of_date, 'UTC')->startOfDay()
+            ->subDays((int) $event->period_days - 1);
+        $end = CarbonImmutable::parse($event->as_of_date, 'UTC')->startOfDay()->addDay();
+        $query = DB::table('market_fills as fill')
+            ->join('market_orders as buy', 'buy.id', '=', 'fill.buy_order_id')
+            ->join('market_orders as sell', 'sell.id', '=', 'fill.sell_order_id')
+            ->join('market_products as product', 'product.id', '=', 'fill.product_id')
+            ->where('product.code', 'wheat')
+            ->where('fill.id', '<=', $event->last_fill_id)
+            ->where('fill.created_at', '>=', $start)
+            ->where('fill.created_at', '<', $end)
+            ->where(function (Builder $pair) use ($case): void {
+                $pair->where(function (Builder $direction) use ($case): void {
+                    $direction->where('buy.owner_user_id', $case->lower_user_id)
+                        ->where('sell.owner_user_id', $case->higher_user_id);
+                })->orWhere(function (Builder $direction) use ($case): void {
+                    $direction->where('buy.owner_user_id', $case->higher_user_id)
+                        ->where('sell.owner_user_id', $case->lower_user_id);
+                });
+            });
+        if ($beforeId !== null) {
+            $query->where('fill.id', '<', $beforeId);
+        }
+        $rows = $query->orderByDesc('fill.id')->limit($limit + 1)
+            ->get(['fill.id', 'fill.buy_order_id', 'fill.sell_order_id', 'buy.owner_user_id as buyer_user_id',
+                'sell.owner_user_id as seller_user_id', 'fill.quantity', 'fill.unit_price_tg',
+                'fill.gross_tg', 'fill.created_at']);
+        $hasMore = $rows->count() > $limit;
+        $fills = $rows->take($limit)->map(fn (object $fill): array => [
+            'id' => (int) $fill->id,
+            'buyOrderId' => (int) $fill->buy_order_id,
+            'sellOrderId' => (int) $fill->sell_order_id,
+            'buyerUserId' => (int) $fill->buyer_user_id,
+            'sellerUserId' => (int) $fill->seller_user_id,
+            'quantity' => (int) $fill->quantity,
+            'unitPriceTG' => (int) $fill->unit_price_tg,
+            'grossTG' => (int) $fill->gross_tg,
+            'createdAt' => $fill->created_at,
+        ])->values()->all();
+
+        return [
+            'caseId' => (int) $case->id,
+            'status' => $case->status,
+            'eventId' => (int) $event->id,
+            'kind' => $event->kind,
+            'evidenceHash' => $event->evidence_hash,
+            'periodDays' => (int) $event->period_days,
+            'asOfDate' => $event->as_of_date,
+            'lastFillId' => (int) $event->last_fill_id,
+            'fillCount' => (int) $event->fill_count,
+            'volume' => (int) $event->volume,
+            'reasons' => json_decode($event->reasons, true, flags: JSON_THROW_ON_ERROR),
+            'recordedAt' => $event->created_at,
+            'fills' => $fills,
+            'nextBeforeId' => $hasMore ? end($fills)['id'] : null,
+        ];
     }
 
     public function dismiss(User $actor, int $caseId, string $reason): object

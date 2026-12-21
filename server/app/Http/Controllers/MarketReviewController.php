@@ -62,6 +62,37 @@ class MarketReviewController extends Controller
         return response()->json(['id' => (int) $decided->id, 'status' => $decided->status]);
     }
 
+    public function evidence(Request $request, int $case): JsonResponse
+    {
+        if (! $this->authorized($request)) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+        if (array_diff(array_keys($request->query()), ['limit', 'beforeId', 'evidenceHash']) !== []) {
+            return response()->json(['message' => 'Unexpected query fields.'], 422);
+        }
+        $validated = $request->validate([
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'beforeId' => ['sometimes', 'integer', 'min:1'],
+            'evidenceHash' => ['required_with:beforeId', 'regex:/^[a-f0-9]{64}$/'],
+        ]);
+        try {
+            return response()->json($this->reviews->evidence(
+                $case, (int) ($validated['limit'] ?? 50),
+                isset($validated['beforeId']) ? (int) $validated['beforeId'] : null,
+                $validated['evidenceHash'] ?? null,
+            ));
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() === 'Market review case not found.') {
+                return response()->json(['message' => 'Not found.'], 404);
+            }
+            if ($exception->getMessage() === 'Market review evidence snapshot is unavailable.') {
+                return response()->json(['message' => $exception->getMessage()], 409);
+            }
+
+            throw $exception;
+        }
+    }
+
     private function authorized(Request $request): bool
     {
         /** @var User $user */

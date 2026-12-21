@@ -25,6 +25,8 @@ Route::get('/market/wheat/history', [MarketHistoryController::class, 'wheat'])
     ->middleware(['auth:sanctum', 'throttle:30,1']);
 Route::get('/admin/market/review-cases', [MarketReviewController::class, 'index'])
     ->middleware(['auth:sanctum', 'throttle:30,1']);
+Route::get('/admin/market/review-cases/{case}/evidence', [MarketReviewController::class, 'evidence'])
+    ->whereNumber('case')->middleware(['auth:sanctum', 'throttle:30,1']);
 Route::post('/admin/market/review-cases/{case}/dismiss', [MarketReviewController::class, 'dismiss'])
     ->whereNumber('case')->middleware(['auth:sanctum', 'throttle:5,1']);
 Route::get('/supply/wheat', [SupplyController::class, 'wheat'])->middleware('auth:sanctum');

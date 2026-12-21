@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — reviewer fill evidence
+
+- Added reviewer-only, snapshot-bound wheat fill drill-down with bounded cursor pages, trading direction, order IDs and settled TG amounts. No sanction or wallet mutation is performed.
+
 ## Unreleased — market reviewer access and dismissal
 
 - Added a local-only, audited market reviewer role grant/revoke command; reviewer login receives a scoped `market:review` bearer ability.

@@ -1,5 +1,21 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, reviewer fill evidence drill-down
+
+Branch: `main`; starting verified remote commit: `0f279938935901eb05edb32a37a8997e2081ab88` (`Record reviewer workflow verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Record and verify the final feature/documentation commits and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added `GET /api/admin/market/review-cases/{case}/evidence` for current `market_reviewer` accounts with a real `market:review` bearer token. It reads actual settled wheat fills from the captured UTC scan period and pair, capped by the event's last fill ID. Pages are limited to 100 rows; continuation requires `beforeId` and the returned `evidenceHash`, allowing review of the same historical snapshot after a later scan. It exposes buyer/seller/order IDs, quantities and TG amounts only to the reviewer route. No block, penalty, trade, wallet, payment or withdrawal action was added. No local user received the reviewer role.
+
+Files changed: `server/app/Economy/MarketReviewService.php`, `server/app/Http/Controllers/MarketReviewController.php`, `server/routes/api.php`, `server/tests/Feature/{MarketReviewApiTest,MarketReviewServiceTest}.php`, `CHANGELOG.md`, root/server READMEs, and shared `docs/` API, architecture, decisions, security, testing and handoff files. No migration or dependency change.
+
+Verification on this machine:
+
+- Focused `cd server; php artisan test --compact --filter="MarketReviewApiTest|MarketReviewServiceTest"` — 2 passed, 90 assertions on default SQLite and 2 passed, 90 assertions on isolated guarded MySQL `terraverse_codex_test`.
+- Full default SQLite `cd server; php artisan test --compact` — 52 total, 44 passed, 8 MySQL-only skipped, 500 assertions, 0 failed. The prior commit's full guarded MySQL suite passed 52/52, 549 assertions; a full MySQL suite was not rerun for this read-only slice.
+- `cd server; php vendor/bin/pint --test --format agent` — passed. `php artisan route:list --path=api --except-vendor` — 15 routes, including the new read-only evidence route and no player order or block mutation route.
+
+Next action: add reviewed block proposals with two-person approval and appeals before any enforcement. Then build authenticated production role management, hidden-account/ring detection, market-scale benchmarks, offline economy and Milestone C. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, narrow market reviewer decisions
 
 Branch: `main`; last verified feature commit: `c4ad62a` (`Add scoped market reviewer dismissal workflow`), based on `81540d1daf31729f8244500a6385d2a475529923` (`Record market review verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
