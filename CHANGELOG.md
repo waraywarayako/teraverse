@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — independent appeal verdicts
+
+- Added accept/deny appeal decisions by a reviewer separate from the player, proposer and checker, with recorded reason and time.
+- Accepting one appeal withdraws the recommendation and closes other pending appeals for it; affected players can see their own outcome. No active trade block or wallet mutation is created.
+
 ## Unreleased — player review notices and appeal intake
 
 - Added an account-scoped, pull-based notice feed for approved market review recommendations and one idempotent appeal per affected player.
