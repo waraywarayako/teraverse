@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, local owner-test readiness and API guest response
 
-Branch: `main`; starting verified commit: `339f2bb678dd966d7b2cb77277f6f3c9fc404252` (`Record scheduled production verification`). The owner previously authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final feature and documentation commits, working tree and remote head before continuing.
+Branch: `main`; last live-verified code commit: `838154c1eb437d648bad5706792bd91a6672408b` (`Return 401 for unauthenticated API guests`), based on prior remote head `339f2bb678dd966d7b2cb77277f6f3c9fc404252`. The owner previously authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit, working tree and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C's playable 2D world is unstarted. Started local Node sandbox and Laravel API services for owner testing. A browser-style unauthenticated request to `/api/production/state` exposed a 500 because Laravel tried to redirect to an undefined `login` route. Configured the guest redirect to `null` while preserving API JSON exception rendering, and added a focused regression test. The live endpoint now returns 401. No account, game balance, production job, real payment or withdrawal was created in this smoke test. The user can test the current aggregate dashboard; it is not yet a playable game.
 
