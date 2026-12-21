@@ -114,6 +114,14 @@ class MarketBlockProposalApiTest extends TestCase
         DB::table('market_review_cases')->where('id', $caseId)->update([
             'evidence_hash' => str_repeat('b', 64),
         ]);
+        $replayed = $proposals->propose($maker, $caseId, $hash, 'Repeated pair requires review');
+        $this->assertSame((int) $proposal->id, (int) $replayed->id);
+        try {
+            $proposals->propose($checker, $caseId, $hash, 'New proposal for stale evidence');
+            $this->fail('A new proposal on stale evidence should be rejected.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Market block proposal already exists.', $exception->getMessage());
+        }
         try {
             $proposals->decide($checker, (int) $proposal->id, 'approved', 'Separate reviewer confirms');
             $this->fail('Stale evidence should not be approved.');

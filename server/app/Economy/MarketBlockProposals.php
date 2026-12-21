@@ -20,6 +20,15 @@ class MarketBlockProposals
             if ($case === null) {
                 throw new RuntimeException('Market review case not found.');
             }
+            $existing = DB::table('market_block_proposals')->where('case_id', $caseId)
+                ->where('evidence_hash', $evidenceHash)->first();
+            if ($existing !== null) {
+                if ((int) $existing->proposer_user_id === (int) $actor->id
+                    && $existing->proposal_reason === $reason) {
+                    return $existing;
+                }
+                throw new RuntimeException('Market block proposal already exists.');
+            }
             if ($case->status !== 'open' || $case->evidence_hash !== $evidenceHash) {
                 throw new RuntimeException('Market review evidence is no longer open.');
             }
@@ -30,15 +39,6 @@ class MarketBlockProposals
             if (DB::table('market_trade_blocks')->where('lower_user_id', $case->lower_user_id)
                 ->where('higher_user_id', $case->higher_user_id)->exists()) {
                 throw new RuntimeException('Market trading pair is already blocked.');
-            }
-            $existing = DB::table('market_block_proposals')->where('case_id', $caseId)
-                ->where('evidence_hash', $evidenceHash)->first();
-            if ($existing !== null) {
-                if ((int) $existing->proposer_user_id === (int) $actor->id
-                    && $existing->proposal_reason === $reason) {
-                    return $existing;
-                }
-                throw new RuntimeException('Market block proposal already exists.');
             }
             $now = now('UTC');
             $id = DB::table('market_block_proposals')->insertGetId([
