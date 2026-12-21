@@ -87,6 +87,41 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
+    public function test_cancellation_racing_with_fill_has_one_settled_outcome(): void
+    {
+        [$seller, $buyer] = $this->playersWithOneWheat();
+        $market = app(MarketService::class);
+        $buy = $market->place($buyer, 'buy', 'wheat', 10, 1, 'race-buy-'.bin2hex(random_bytes(4)));
+        $this->assertSame('open', $buy->status);
+
+        [$cancellation, $sell] = $this->runConcurrentBuys([
+            [$buyer, 'race-cancel', (int) $buy->id, 0, 'market-cancel'],
+            [$seller, 'race-sell-'.bin2hex(random_bytes(4)), 10, 1, 'market-sell'],
+        ]);
+
+        $restingBuy = DB::table('market_orders')->where('id', $buy->id)->first();
+        $this->assertSame($restingBuy->status === 'cancelled', $cancellation['status'] === 'cancelled');
+        if ($restingBuy->status === 'cancelled') {
+            $this->assertSame('open', $sell['status']);
+            $this->assertDatabaseCount('market_fills', 0);
+            $this->assertSame(100_000, app(TerraGoldLedger::class)->starterBalance($buyer));
+            $this->assertSame(0, app(TerraGoldLedger::class)->reservedStarterBalance($buyer));
+            $this->assertDatabaseHas('player_inventory', [
+                'owner_user_id' => $seller->id, 'quantity' => 1, 'reserved_quantity' => 1,
+            ]);
+        } else {
+            $this->assertSame('filled', $restingBuy->status);
+            $this->assertSame('filled', $sell['status']);
+            $this->assertDatabaseCount('market_fills', 1);
+            $this->assertSame(99_990, app(TerraGoldLedger::class)->starterBalance($buyer));
+            $this->assertSame(0, app(TerraGoldLedger::class)->reservedStarterBalance($buyer));
+            $this->assertDatabaseHas('player_inventory', [
+                'owner_user_id' => $buyer->id, 'quantity' => 1, 'reserved_quantity' => 0,
+            ]);
+        }
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
     public function test_concurrent_npc_purchase_replay_moves_stock_and_tg_once(): void
     {
         $buyer = User::factory()->create();
@@ -151,7 +186,7 @@ class MySqlMarketConcurrencyTest extends TestCase
         return [$seller, $firstBuyer, $secondBuyer];
     }
 
-    /** @param list<array{User, string, int, int}> $requests
+    /** @param list<array{User, string, int, int, string?}> $requests
      * @return list<array{id: int, status: string}>
      */
     private function runConcurrentBuys(array $requests, string $operation = 'market-buy'): array
@@ -166,7 +201,7 @@ class MySqlMarketConcurrencyTest extends TestCase
                 $process = new Process([
                     PHP_BINARY, base_path('tests/Support/MarketWorker.php'),
                     (string) $user->id, $key, (string) $price, (string) $quantity,
-                    $gate, $readyPaths[$index], $operation,
+                    $gate, $readyPaths[$index], $requests[$index][4] ?? $operation,
                 ], base_path());
                 $process->setTimeout(30);
                 $process->start();

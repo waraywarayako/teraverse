@@ -42,7 +42,7 @@ class SupplyController extends Controller
         try {
             $purchase = $this->supply->purchaseWheat($user, $validated['quantity'], $validated['requestKey']);
         } catch (RuntimeException $exception) {
-            if (in_array($exception->getMessage(), ['NPC wheat stock is exhausted.', 'Insufficient Terra Gold balance.', 'Supply request key was reused with different terms.'], true)) {
+            if (in_array($exception->getMessage(), ['NPC wheat stock is exhausted.', 'Insufficient Terra Gold balance.', 'Supply request key was reused with different terms.', 'Wheat inventory capacity exceeded.'], true)) {
                 return response()->json(['message' => $exception->getMessage()], 409);
             }
 

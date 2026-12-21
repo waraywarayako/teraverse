@@ -26,7 +26,8 @@ class WheatProductionApiTest extends TestCase
             ->assertJsonPath('recipe.costTG', 50)
             ->assertJsonPath('recipe.outputQuantity', 100)
             ->assertJsonPath('recipe.durationMinutes', 10)
-            ->assertJsonPath('wheatInventory.quantity', 0);
+            ->assertJsonPath('wheatInventory.quantity', 0)
+            ->assertJsonPath('wheatInventory.capacity', 1_000_000);
         $this->assertCount(2, $state->json('workers'));
         $this->assertSame('idle', $state->json('workers.0.state'));
         $workerId = $state->json('workers.0.id');
@@ -145,6 +146,34 @@ class WheatProductionApiTest extends TestCase
         ]);
         $this->assertSame(100_144, app(TerraGoldLedger::class)->starterBalance($seller));
         $this->assertSame(99_800, app(TerraGoldLedger::class)->starterBalance($buyer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_full_inventory_keeps_due_job_pending_without_duplicate_output(): void
+    {
+        config()->set('game.wheat_inventory_capacity', 100);
+        $token = $this->register('full-farmer@example.com');
+        $farmer = User::where('email', 'full-farmer@example.com')->firstOrFail();
+        $workers = DB::table('production_workers')->where('owner_user_id', $farmer->id)->orderBy('id')->pluck('id');
+        Auth::forgetGuards();
+        $firstJobId = $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workers[0], 'requestKey' => 'first-full-job',
+        ])->assertOk()->json('job.id');
+        Auth::forgetGuards();
+        $secondJobId = $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workers[1], 'requestKey' => 'second-full-job',
+        ])->assertOk()->json('job.id');
+        $this->travel(10)->minutes();
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs/'.$firstJobId.'/complete')->assertOk();
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs/'.$secondJobId.'/complete')
+            ->assertStatus(409)->assertJsonPath('message', 'Wheat inventory capacity exceeded.');
+
+        $this->assertDatabaseHas('production_jobs', ['id' => $secondJobId, 'status' => 'pending']);
+        $this->assertDatabaseHas('production_workers', ['id' => $workers[1], 'state' => 'busy']);
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
+        $this->assertSame(99_900, app(TerraGoldLedger::class)->starterBalance($farmer));
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 

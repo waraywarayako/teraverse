@@ -9,7 +9,10 @@ use RuntimeException;
 
 class MarketService
 {
-    public function __construct(private readonly TerraGoldLedger $ledger) {}
+    public function __construct(
+        private readonly TerraGoldLedger $ledger,
+        private readonly WheatInventoryCapacity $capacity,
+    ) {}
 
     public function place(User $user, string $side, string $productCode, int $unitPriceTG, int $quantity, string $requestKey): object
     {
@@ -190,6 +193,7 @@ class MarketService
             'quantity' => 0, 'reserved_quantity' => 0,
         ]);
         $buyerInventory = $this->inventory((int) $buy->owner_user_id, (int) $buy->product_id);
+        $this->capacity->assertCanReceive((int) $buyerInventory->quantity, $quantity);
         if ((int) $sellerInventory->reserved_quantity < $quantity) {
             throw new RuntimeException('Seller inventory reservation is missing.');
         }

@@ -1,5 +1,22 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, wheat inventory ceiling and market cancellation race
+
+Branch: `main`; starting verified commit: `c070d82dcb2dbf08ae80b0d6028a003c72c4a4e4` (`Record wheat production verification`). The owner previously authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final code and documentation commit IDs, working tree and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C playable world is unstarted. Added `WheatInventoryCapacity` with a configurable default of 1,000,000 wheat units per player. Production completion, finite NPC purchases and internal market fills call the same rule before crediting stock. Over-capacity transactions roll back their TG, inventory and order/stock effects. A due job remains pending with its worker busy until space is available. The production state API exposes the current capacity. This is a global early ceiling, not plot/warehouse storage or reservation for future buy orders. Added a two-process MySQL test where cancellation of a resting buy races with a matching sell; it accepts either serial outcome and verifies one consistent ledger/inventory result. The player order route remains closed; no real payment/withdrawal feature was enabled.
+
+Files changed: `server/app/Economy/{WheatInventoryCapacity,MarketService,NpcSupplyService,WheatProductionService}.php`, `server/app/Http/Controllers/{ProductionController,SupplyController}.php`, `server/config/game.php`, `server/tests/Feature/{MarketServiceTest,MySqlMarketConcurrencyTest,NpcSupplyApiTest,WheatProductionApiTest}.php`, `server/tests/Support/MarketWorker.php`, `server/README.md`, `CHANGELOG.md`, and shared `docs/` API, architecture, database, rules, security, testing and handoff files. Existing owner work was absent at start and no dependency or migration was added.
+
+Verification on this machine:
+
+- Default SQLite: `cd server; php artisan test --compact` — 34 total, 29 passed, 5 MySQL-only skipped, 276 assertions, 0 failed.
+- Isolated WAMP MySQL `terraverse_codex_test`: `cd server; php artisan test --compact` with `DB_CONNECTION=mysql`, `DB_DATABASE=terraverse_codex_test`, loopback host and local test credentials — 34 passed, 329 assertions, 0 failed. Focused concurrency suite: 5 passed, 53 assertions.
+- `npm run typecheck` — passed without diagnostics; `npm test` — 13 passed, 0 failed.
+- `cd server; php vendor/bin/pint --test --format agent` — passed after formatting `ProductionController.php` with Pint.
+
+Next action: add related-account/circular-trade checks, transparent price/velocity limits and buy-order storage reservation, then broaden market lock-order stress testing before any player order route. Continue land/equipment/input and scheduled production work afterward. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-20 UTC — Codex, server-timed wheat production
 
 Branch: `main`; last verified code commit: `2edf2b4e92ec19f2d4f2e9e078d261d5943f8f8e` (`Add server-timed wheat production jobs`), based on prior remote head `cceba17bc4df4c05381b72362c0ed97dba7ec205`. The owner authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check the latest commit, working tree and remote head before continuing.

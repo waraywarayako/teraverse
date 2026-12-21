@@ -27,6 +27,14 @@ try {
     if ($operation === 'production-complete') {
         $job = app(WheatProductionService::class)->complete($user, (int) $unitPriceTG);
         echo json_encode(['id' => $job->id, 'status' => $job->status]);
+    } elseif ($operation === 'market-cancel') {
+        $cancelled = app(MarketService::class)->cancel($user, (int) $unitPriceTG);
+        echo json_encode(['id' => (int) $unitPriceTG, 'status' => $cancelled ? 'cancelled' : 'already-settled']);
+    } elseif ($operation === 'market-sell') {
+        $order = app(MarketService::class)->place(
+            $user, 'sell', 'wheat', (int) $unitPriceTG, (int) $quantity, $requestKey
+        );
+        echo json_encode(['id' => $order->id, 'status' => $order->status]);
     } elseif ($operation === 'npc-purchase') {
         $purchase = app(NpcSupplyService::class)->purchaseWheat($user, (int) $quantity, $requestKey);
         echo json_encode(['id' => $purchase->id, 'status' => 'purchased']);

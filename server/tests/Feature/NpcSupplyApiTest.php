@@ -94,6 +94,26 @@ class NpcSupplyApiTest extends TestCase
         $this->assertDatabaseCount('npc_supply_purchases', 0);
     }
 
+    public function test_purchase_capacity_failure_rolls_back_stock_and_tg(): void
+    {
+        config()->set('game.wheat_inventory_capacity', 3);
+        $token = $this->register('capacity@example.com');
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/supply/wheat/purchase', [
+            'quantity' => 4, 'requestKey' => 'over-capacity-01',
+        ])->assertStatus(409)->assertJsonPath('message', 'Wheat inventory capacity exceeded.');
+        $buyer = User::where('email', 'capacity@example.com')->firstOrFail();
+        $this->assertDatabaseHas('npc_supplies', ['available_quantity' => 10_000]);
+        $this->assertSame(100_000, app(TerraGoldLedger::class)->starterBalance($buyer));
+        $this->assertDatabaseCount('npc_supply_purchases', 0);
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/supply/wheat/purchase', [
+            'quantity' => 3, 'requestKey' => 'within-capacity',
+        ])->assertOk();
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $buyer->id, 'quantity' => 3]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
     public function test_session_authentication_does_not_bypass_bearer_purchase_ability(): void
     {
         $this->register('session@example.com');

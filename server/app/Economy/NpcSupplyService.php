@@ -9,7 +9,10 @@ use RuntimeException;
 
 class NpcSupplyService
 {
-    public function __construct(private readonly TerraGoldLedger $ledger) {}
+    public function __construct(
+        private readonly TerraGoldLedger $ledger,
+        private readonly WheatInventoryCapacity $capacity,
+    ) {}
 
     /** @return array{product: string, availableQuantity: int, unitPriceTG: int} */
     public function wheat(): array
@@ -88,9 +91,10 @@ class NpcSupplyService
                 ]);
                 $inventory = DB::table('player_inventory')->where('owner_user_id', $buyer->id)
                     ->where('product_id', $supply->product_id)->lockForUpdate()->first();
-                if ($inventory === null || (int) $inventory->quantity > PHP_INT_MAX - $quantity) {
+                if ($inventory === null) {
                     throw new RuntimeException('Player inventory is unavailable.');
                 }
+                $this->capacity->assertCanReceive((int) $inventory->quantity, $quantity);
                 $updatedInventory = DB::table('player_inventory')->where('id', $inventory->id)
                     ->where('quantity', $inventory->quantity)
                     ->update(['quantity' => (int) $inventory->quantity + $quantity]);

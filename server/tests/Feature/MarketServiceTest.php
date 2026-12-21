@@ -188,6 +188,35 @@ class MarketServiceTest extends TestCase
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
+    public function test_buyer_capacity_rejects_fill_without_charging_or_moving_stock(): void
+    {
+        [$seller, $buyer] = $this->playersWithWheat();
+        config()->set('game.wheat_inventory_capacity', 3);
+        $market = app(MarketService::class);
+        $sell = $market->place($seller, 'sell', 'wheat', 10, 5, 'capacity-sell-01');
+
+        try {
+            $market->place($buyer, 'buy', 'wheat', 10, 4, 'capacity-buy-01');
+            $this->fail('Expected wheat capacity limit.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Wheat inventory capacity exceeded.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('market_orders', 1);
+        $this->assertDatabaseCount('market_fills', 0);
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $seller->id, 'quantity' => 20, 'reserved_quantity' => 5,
+        ]);
+        $this->assertSame(100_000, app(TerraGoldLedger::class)->starterBalance($buyer));
+        $this->assertSame(0, app(TerraGoldLedger::class)->reservedStarterBalance($buyer));
+
+        $buy = $market->place($buyer, 'buy', 'wheat', 10, 3, 'capacity-buy-02');
+        $this->assertSame('filled', $buy->status);
+        $this->assertDatabaseHas('market_orders', ['id' => $sell->id, 'remaining_quantity' => 2]);
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $buyer->id, 'quantity' => 3]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
     public function test_replayed_key_cannot_change_terms_and_another_player_cannot_cancel(): void
     {
         [$seller, $buyer] = $this->playersWithWheat();

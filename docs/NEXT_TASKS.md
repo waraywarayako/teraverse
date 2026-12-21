@@ -2,7 +2,7 @@
 
 ## Highest priority — continue Milestone A and B from the verified starter ledger
 
-1. Finish market readiness before player order routes: test lock ordering under concurrent cancellation/fills, add related-account/circular-trade controls, inventory capacity and price/abuse limits. Wheat can now come from a finite NPC depot or an early timed worker job, but the job has no plot, equipment, input-material or weather checks. MySQL tests cover two buyers competing for one unit, concurrent market/depot replay and restart-safe one-time production completion; SQLite covers sequential rollback, self-trade and partial fills.
+1. Finish market readiness before player order routes: add related-account/circular-trade controls, product price/velocity limits, open-order storage reservation and broader lock-order stress tests. One MySQL two-process test now covers cancellation racing with a fill; other market races remain to verify. A shared per-player wheat ceiling is enforced on all current stock credits, but there is no warehouse/plot storage model. Wheat comes from the finite depot or early timed jobs without plot, equipment, input-material or weather checks.
 2. Verify Redis locally and add automatic due-job settlement, offline reports, land/lease/equipment and production inputs/capacity. Extend starter-only reservations to other origin classes without converting ineligible TG into eligible funds. Add durable event audits, versioned rule approval and role authorization. Keep the Node aggregate sandbox as a design reference until a tested migration exists. Add a first-party browser session/CSRF flow before any production-facing UI.
 
 ## Continue Milestone B after that foundation

@@ -11,6 +11,7 @@ return [
     'wheat_production_cost_tg' => 50,
     'wheat_production_output' => 100,
     'wheat_production_minutes' => 10,
+    'wheat_inventory_capacity' => 1_000_000,
     'real_payments_enabled' => false,
     'real_withdrawals_enabled' => false,
 ];

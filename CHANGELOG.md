@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — wheat inventory ceiling and market race
+
+- Added one configurable wheat inventory ceiling enforced by production completion, finite NPC purchases and internal market fills.
+- Verified over-capacity rollback on each path and a MySQL process race between order cancellation and fill.
+
 ## Unreleased — timed wheat production
 
 - Added two starter workers per account and server-timed wheat jobs with fixed test TG cost and one-time wheat output.

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Economy\WheatInventoryCapacity;
 use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -12,7 +13,10 @@ use RuntimeException;
 
 class ProductionController extends Controller
 {
-    public function __construct(private readonly WheatProductionService $production) {}
+    public function __construct(
+        private readonly WheatProductionService $production,
+        private readonly WheatInventoryCapacity $capacity,
+    ) {}
 
     public function state(Request $request): JsonResponse
     {
@@ -42,6 +46,7 @@ class ProductionController extends Controller
             'wheatInventory' => [
                 'quantity' => (int) ($inventory->quantity ?? 0),
                 'reservedQuantity' => (int) ($inventory->reserved_quantity ?? 0),
+                'capacity' => $this->capacity->limit(),
             ],
         ]);
     }
@@ -103,6 +108,7 @@ class ProductionController extends Controller
         if (in_array($exception->getMessage(), [
             'Worker is already busy.', 'Production job is not ready.',
             'Insufficient Terra Gold balance.', 'Production request key was reused with different terms.',
+            'Wheat inventory capacity exceeded.',
         ], true)) {
             return response()->json(['message' => $exception->getMessage()], 409);
         }

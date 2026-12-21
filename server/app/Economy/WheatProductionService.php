@@ -10,7 +10,10 @@ use RuntimeException;
 
 class WheatProductionService
 {
-    public function __construct(private readonly TerraGoldLedger $ledger) {}
+    public function __construct(
+        private readonly TerraGoldLedger $ledger,
+        private readonly WheatInventoryCapacity $capacity,
+    ) {}
 
     public function grantStarterWorkers(User $user): void
     {
@@ -141,9 +144,10 @@ class WheatProductionService
             ]);
             $inventory = DB::table('player_inventory')->where('owner_user_id', $user->id)
                 ->where('product_id', $job->product_id)->lockForUpdate()->first();
-            if ($inventory === null || (int) $inventory->quantity > PHP_INT_MAX - (int) $job->output_quantity) {
-                throw new RuntimeException('Production inventory capacity exceeded.');
+            if ($inventory === null) {
+                throw new RuntimeException('Production inventory is missing.');
             }
+            $this->capacity->assertCanReceive((int) $inventory->quantity, (int) $job->output_quantity);
             $updatedInventory = DB::table('player_inventory')->where('id', $inventory->id)
                 ->where('quantity', $inventory->quantity)
                 ->update(['quantity' => (int) $inventory->quantity + (int) $job->output_quantity]);
