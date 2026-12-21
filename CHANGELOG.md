@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — two-reviewer market block proposals
+
+- Added evidence-bound market block proposals and approve/reject decisions from a different reviewer, with durable actor/reason records and idempotent replay.
+- Proposal approval does not create a trade block. Appeals, production role administration and enforcement remain future work.
+
 ## Unreleased — reviewer fill evidence
 
 - Added reviewer-only, snapshot-bound wheat fill drill-down with bounded cursor pages, trading direction, order IDs and settled TG amounts. No sanction or wallet mutation is performed.

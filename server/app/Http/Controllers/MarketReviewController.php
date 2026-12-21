@@ -52,7 +52,9 @@ class MarketReviewController extends Controller
             if ($exception->getMessage() === 'Market review case not found.') {
                 return response()->json(['message' => 'Not found.'], 404);
             }
-            if ($exception->getMessage() === 'Market review case already decided.') {
+            if (in_array($exception->getMessage(), [
+                'Market review case already decided.', 'Market review case has a block proposal.',
+            ], true)) {
                 return response()->json(['message' => $exception->getMessage()], 409);
             }
 

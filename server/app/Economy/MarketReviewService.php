@@ -212,6 +212,11 @@ class MarketReviewService
             if ($case->status !== 'open') {
                 throw new RuntimeException('Market review case already decided.');
             }
+            if (DB::table('market_block_proposals')->where('case_id', $caseId)
+                ->where('evidence_hash', $case->evidence_hash)
+                ->whereIn('status', ['pending', 'approved'])->exists()) {
+                throw new RuntimeException('Market review case has a block proposal.');
+            }
 
             $now = now('UTC');
             DB::table('market_review_cases')->where('id', $caseId)->update([

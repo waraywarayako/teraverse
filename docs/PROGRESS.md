@@ -1,5 +1,22 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, two-reviewer block proposal records
+
+Branch: `main`; starting verified remote commit: `4ddabd99a49b8d6a992237f08a06f3ad32e2bf2a` (`Record reviewer evidence verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added evidence-bound `market_block_proposals` with one proposal per case/evidence hash, proposer ID/reason, checker ID/reason, decision time and pending/approved/rejected state. Three scoped reviewer API routes create, list and decide proposals. Exact replay is idempotent; the checker must be a different current reviewer account; stale evidence, already blocked pairs and conflicting decisions are rejected. A pending or approved proposal prevents dismissal for its evidence snapshot; rejection permits dismissal. **Approval is a recorded recommendation only.** There is no write to `market_trade_blocks`, no player notice/appeal, and no change to matching, TG, inventory, payments or withdrawals. No account received a reviewer role in local data.
+
+Files changed: `server/database/migrations/2026_12_21_070000_create_market_block_proposals.php`, `server/app/Economy/{MarketBlockProposals,MarketReviewService}.php`, `server/app/Http/Controllers/{MarketBlockProposalController,MarketReviewController}.php`, `server/routes/api.php`, `server/tests/Feature/{MarketBlockProposalApiTest,MySqlMarketConcurrencyTest}.php`, `CHANGELOG.md`, root/server READMEs and shared docs API, architecture, database, decisions, game rules, security, testing and handoff files. No dependency or player order route was added.
+
+Verification on this machine:
+
+- Focused SQLite `cd server; php artisan test --compact --filter="MarketBlockProposalApiTest|MarketReviewApiTest|MarketReviewServiceTest"` — 4 passed, 123 assertions. Full SQLite `cd server; php artisan test --compact` — 54 total, 46 passed, 8 MySQL-only skipped, 533 assertions, 0 failed.
+- Guarded isolated MySQL `terraverse_codex_test` focused proposal/review/legacy rollback — 5 passed, 126 assertions. Full guarded MySQL `cd server; php artisan test --compact` — 54 passed, 612 assertions, 0 failed.
+- `cd server; php vendor/bin/pint --test --format agent` — passed after formatting two new files. `php artisan route:list --path=api --except-vendor` — 18 routes with three proposal routes and no player order or active block endpoint.
+- Local `php artisan config:show database.default` returned SQLite; `php artisan migrate:status` showed only the proposal migration pending; `php artisan migrate --force` applied it as batch 11. No local reviewer role was granted.
+
+Next action: implement player notice/appeal, separately scoped production role administration, and governed block enforcement/release before any active account action. Then continue hidden-account/ring detection, market-scale stress, offline economy and Milestone C. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, reviewer fill evidence drill-down
 
 Branch: `main`; last verified feature commit: `3df2e8a` (`Add reviewer-only wheat fill evidence`), based on starting verified remote commit `0f279938935901eb05edb32a37a8997e2081ab88` (`Record reviewer workflow verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
