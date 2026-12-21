@@ -1,6 +1,7 @@
 <?php
 
 use App\Economy\WheatMarketMonitor;
+use App\Economy\WheatMarketRules;
 use App\Economy\WheatProductionService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -37,3 +38,9 @@ Artisan::command('market:monitor-wheat {--days=7}', function () {
 
     return 0;
 })->purpose('Report settled wheat fill volume and pairs needing manual review');
+
+Artisan::command('market:export-wheat-rules', function () {
+    $this->line(json_encode(app(WheatMarketRules::class)->describe(), JSON_THROW_ON_ERROR));
+
+    return 0;
+})->purpose('Export current public wheat market limits for local calibration');

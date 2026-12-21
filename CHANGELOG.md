@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — wheat band scenario benchmark
+
+- Added a repeatable Node calibration report that reads the current Laravel wheat limits and compares them with seeded agriculture price proxies across seven scenarios and four population sizes.
+- Recorded reference and sale-active price ranges and outside-band counts without changing the provisional market rule or enabling player orders.
+
 ## Unreleased — settled wheat history and review signals
 
 - Added authenticated daily wheat fill price history with volume-weighted price, low/high price and trade volume for a bounded 1–30-day UTC window.

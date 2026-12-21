@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test",
     "simulate": "node src/cli.js",
+    "calibrate:market": "node scripts/calibrate-wheat-market.js",
     "sandbox": "node src/server.js"
   },
   "devDependencies": {

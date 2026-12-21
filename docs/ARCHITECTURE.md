@@ -18,4 +18,4 @@ Target flow: authenticated client intent → API validation/authorization → tr
 
 ## Config and change control
 
-The current sandbox uses an immutable validated config per run, with a `rulesVersion` string and full effective values in output. Dashboard edits are ephemeral and affect only the requested run. A future database-backed config requires version, effective time, validation, diff, maker-checker approval, rollback and audit. The local sandbox must never silently become a live admin API.
+The current sandbox uses an immutable validated config per run, with a `rulesVersion` string and full effective values in output. Dashboard edits are ephemeral and affect only the requested run. A local calibration command reads the current Laravel wheat limits and runs the separate Node agriculture proxy matrix; it only reports evidence and does not alter either rule set. A future database-backed config requires version, effective time, validation, diff, maker-checker approval, rollback and audit. The local sandbox must never silently become a live admin API.

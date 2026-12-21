@@ -32,7 +32,7 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 `setup:server` creates a local ignored `.env` and SQLite database if absent, generates an app key if needed, then runs migrations. It refuses non-local or non-SQLite settings. API routes are under `/api/auth`, `/api/wallet/statement`, `/api/market/wheat`, `/api/supply/wheat` and `/api/production`; see [API](docs/API.md). The Laravel server is still a foundation slice, not a production deployment.
 
-The CLI can produce reproducible JSON or CSV:
+Run `npm run calibrate:market` to compare the current Laravel wheat bounds against the seeded agriculture-sector price proxy. The report is a benchmark, not an approved wheat pricing rule. The CLI can produce reproducible JSON or CSV:
 
 ```powershell
 npm run simulate -- --players 1000 --months 3 --seed 7 --scenario no-revenue --format csv

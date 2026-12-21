@@ -1,5 +1,22 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, reproducible wheat band proxy benchmark
+
+Branch: `main`; starting verified commit: `8bb309a3f6bce152e97eb6dfdc38d219a4d95532` (`Record wheat history verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added local `market:export-wheat-rules` to output current Laravel wheat limits and `npm run calibrate:market` to run a fixed, seeded Node agriculture-sector proxy matrix against them. The matrix covers seven scenarios, 100/1,000/10,000/100,000 simulated players, seeds 1/7/42 and 12 months (84 runs, 1,008 agriculture monthly observations). The reference prices with sales ranged from 5 to 49 TG; zero were outside the current 1–200 TG wheat order band. All 1,008 observations had modeled sales. This compares two early designs, not actual wheat trades or a validated product price. No `market-3` bound, player order route, real payment or withdrawal changed.
+
+Files changed: `src/market-calibration.js`, `scripts/calibrate-wheat-market.js`, `test/market-calibration.test.js`, `package.json`, `server/routes/console.php`, `server/tests/Feature/MarketRulesApiTest.php`, `README.md`, `server/README.md`, `CHANGELOG.md`, and shared `docs/` decisions, game rules, testing, known issues, next tasks and progress files. No dependency or schema change.
+
+Verification on this machine:
+
+- `npm test` — 15 passed, 0 failed; `npm run typecheck` — passed after correcting the calibration matrix month type.
+- `npm run calibrate:market --silent` — read current `market-3` rules, ran 84 scenarios and reported 1,008 observations with zero outside the 1–200 TG band. Full report range: baseline 5–16, no-revenue 5–16, demand-spike 5–27, agriculture-oversupply 5–16, logistics-shortage 5–16, inactivity 5–49 and revenue-decline 5–16 TG.
+- `cd server; php artisan test --compact` on default in-memory SQLite — 50 total, 42 passed, 8 MySQL-only skipped, 410 assertions, 0 failed. Focused `MarketRulesApiTest` on isolated guarded `terraverse_codex_test` MySQL — 2 passed, 18 assertions.
+- `cd server; php vendor/bin/pint --test --format agent` — passed.
+
+Next action: collect wheat-specific input costs, genuine player demand and settled-fill distributions before adjusting the broad market band; then design approved review/block management and automatic related-account/circular-trade detection. The proxy report must never change live rules automatically. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, settled wheat history and manual review signals
 
 Branch: `main`; last verified feature commit: `125d32c34140ac6ae2b3c3ab47b90e2fac9c60b9` (`Add settled wheat history and review signals`), based on `b0232fa211ca98d9d1edf5b821fa40a98b5bc2f9`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.

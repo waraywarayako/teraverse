@@ -4,12 +4,23 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class MarketRulesApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_operator_export_uses_current_published_market_rules(): void
+    {
+        $this->assertSame(0, Artisan::call('market:export-wheat-rules'));
+        $rules = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('market-3', $rules['rulesVersion']);
+        $this->assertSame(1, $rules['minUnitPriceTG']);
+        $this->assertSame(200, $rules['maxUnitPriceTG']);
+        $this->assertSame('wheat', $rules['product']);
+    }
 
     public function test_authenticated_reader_sees_current_wheat_limits(): void
     {
