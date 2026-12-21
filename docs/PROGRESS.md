@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, wheat inventory ceiling and market cancellation race
 
-Branch: `main`; starting verified commit: `c070d82dcb2dbf08ae80b0d6028a003c72c4a4e4` (`Record wheat production verification`). The owner previously authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final code and documentation commit IDs, working tree and remote head before continuing.
+Branch: `main`; last verified code commit: `3111e5ec0c62383235a6fb0e72097b715d1d510b` (`Cap wheat inventory and verify market cancellation race`), based on prior remote head `c070d82dcb2dbf08ae80b0d6028a003c72c4a4e4`. The owner previously authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit ID, working tree and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C playable world is unstarted. Added `WheatInventoryCapacity` with a configurable default of 1,000,000 wheat units per player. Production completion, finite NPC purchases and internal market fills call the same rule before crediting stock. Over-capacity transactions roll back their TG, inventory and order/stock effects. A due job remains pending with its worker busy until space is available. The production state API exposes the current capacity. This is a global early ceiling, not plot/warehouse storage or reservation for future buy orders. Added a two-process MySQL test where cancellation of a resting buy races with a matching sell; it accepts either serial outcome and verifies one consistent ledger/inventory result. The player order route remains closed; no real payment/withdrawal feature was enabled.
 
