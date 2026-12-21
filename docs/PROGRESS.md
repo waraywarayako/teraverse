@@ -1,5 +1,23 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, buy-order storage and market safeguards
+
+Branch: `main`; starting verified commit: `4146a25f92fb2e2d17d7bc1c46a272f10c955775` (`Record market safeguard verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check the final feature and documentation commit IDs, working tree and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C playable world is unstarted. Open wheat buy orders now reserve future stock space in `player_inventory.buy_reserved_quantity`. Partial fills move reserved space into held stock; cancellation releases the unfilled space and TG. NPC purchases and timed production completion count those reservations against the same per-player ceiling. The migration backfills existing open buys and refuses to proceed when their claims exceed the configured ceiling. The production state API exposes `buyReservedQuantity`. Added a configurable 100-new-orders-per-player rolling-hour limit; cancelled orders count while exact replay does not. New order placement locks the user row before the first consistent read so simultaneous requests cannot take the same hourly slot. A MySQL race test initially exposed a stale-snapshot missing-account error; moving the user lock ahead of the product read and using a current read if an account is absent resolved it, then the full suite passed. Added internal symmetric trade-block records with a reason; recorded pairs do not match each other. There is no automatic link detection, approved block-management flow, product-specific price control or public player order route. No real payment/withdrawal feature was enabled.
+
+Files changed: `server/app/Economy/{MarketService,MarketTradeBlocks,NpcSupplyService,WheatInventoryCapacity,WheatProductionService}.php`, `server/app/Http/Controllers/ProductionController.php`, `server/config/game.php`, `server/database/migrations/2026_12_21_{010000_reserve_wheat_buy_order_capacity,020000_create_market_trade_blocks}.php`, `server/tests/Feature/{MarketServiceTest,MySqlMarketConcurrencyTest,WheatProductionApiTest}.php`, `server/tests/Support/MarketWorker.php`, `server/README.md`, `CHANGELOG.md` and shared `docs/` architecture, database, rules, API, security, testing and handoff files. No dependencies or live services were changed.
+
+Verification on this machine:
+
+- Default SQLite: `cd server; php artisan test --compact` — 41 total, 33 passed, 8 MySQL-only skipped, 313 assertions, 0 failed.
+- Guarded isolated WAMP MySQL `terraverse_codex_test`: `cd server; php artisan test --compact` with `DB_CONNECTION=mysql`, `DB_DATABASE=terraverse_codex_test`, loopback host and local test credentials — 41 passed, 391 assertions, 0 failed. The focused eight-test multi-process/migration suite passed with 79 assertions.
+- `npm run setup:server` — applied the two new migrations to ignored local SQLite; reported ready. The migration test rolls back and reapplies those two migrations only inside the dedicated MySQL test schema.
+- `cd server; php vendor/bin/pint --test --format agent` — passed.
+- `npm run typecheck` — passed without diagnostics; `npm test` — 13 passed, 0 failed.
+
+Next action: build approved related-account/circular-trade detection and block management, product-specific price/abuse controls and broader lock-order tests before exposing player order routes. Then continue Milestone B's 15-minute DEBS and Milestone A's role/CSRF/Redis work. Land, input-aware production and the playable map remain later tasks. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, wheat inventory ceiling and market cancellation race
 
 Branch: `main`; last verified code commit: `3111e5ec0c62383235a6fb0e72097b715d1d510b` (`Cap wheat inventory and verify market cancellation race`), based on prior remote head `c070d82dcb2dbf08ae80b0d6028a003c72c4a4e4`. The owner previously authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit ID, working tree and remote head before continuing.

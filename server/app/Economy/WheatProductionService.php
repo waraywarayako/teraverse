@@ -141,15 +141,18 @@ class WheatProductionService
                 'product_id' => $job->product_id,
                 'quantity' => 0,
                 'reserved_quantity' => 0,
+                'buy_reserved_quantity' => 0,
             ]);
             $inventory = DB::table('player_inventory')->where('owner_user_id', $user->id)
                 ->where('product_id', $job->product_id)->lockForUpdate()->first();
             if ($inventory === null) {
                 throw new RuntimeException('Production inventory is missing.');
             }
-            $this->capacity->assertCanReceive((int) $inventory->quantity, (int) $job->output_quantity);
+            $this->capacity->assertCanReceive((int) $inventory->quantity, (int) $job->output_quantity,
+                (int) $inventory->buy_reserved_quantity);
             $updatedInventory = DB::table('player_inventory')->where('id', $inventory->id)
                 ->where('quantity', $inventory->quantity)
+                ->where('buy_reserved_quantity', $inventory->buy_reserved_quantity)
                 ->update(['quantity' => (int) $inventory->quantity + (int) $job->output_quantity]);
             $updatedWorker = DB::table('production_workers')->where('id', $worker->id)
                 ->where('state', 'busy')->update(['state' => 'idle', 'updated_at' => now()]);

@@ -177,6 +177,32 @@ class WheatProductionApiTest extends TestCase
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
+    public function test_open_buy_order_reserves_space_needed_by_due_production_job(): void
+    {
+        config()->set('game.wheat_inventory_capacity', 100);
+        $token = $this->register('reserved-farmer@example.com');
+        $farmer = User::where('email', 'reserved-farmer@example.com')->firstOrFail();
+        $workerId = DB::table('production_workers')->where('owner_user_id', $farmer->id)->value('id');
+        $market = app(MarketService::class);
+        $buy = $market->place($farmer, 'buy', 'wheat', 10, 1, 'reserved-space-buy');
+        Auth::forgetGuards();
+        $jobId = $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'reserved-space-job',
+        ])->assertOk()->json('job.id');
+        $this->travel(10)->minutes();
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs/'.$jobId.'/complete')
+            ->assertStatus(409)->assertJsonPath('message', 'Wheat inventory capacity exceeded.');
+        $this->assertDatabaseHas('production_jobs', ['id' => $jobId, 'status' => 'pending']);
+        $this->assertTrue($market->cancel($farmer, (int) $buy->id));
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs/'.$jobId.'/complete')->assertOk();
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $farmer->id, 'quantity' => 100, 'buy_reserved_quantity' => 0,
+        ]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
     public function test_read_only_token_and_session_cannot_start_jobs(): void
     {
         $this->register('reader@example.com');

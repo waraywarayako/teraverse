@@ -12,6 +12,7 @@ class MarketService
     public function __construct(
         private readonly TerraGoldLedger $ledger,
         private readonly WheatInventoryCapacity $capacity,
+        private readonly MarketTradeBlocks $tradeBlocks,
     ) {}
 
     public function place(User $user, string $side, string $productCode, int $unitPriceTG, int $quantity, string $requestKey): object
@@ -23,6 +24,11 @@ class MarketService
 
         try {
             return DB::transaction(function () use ($user, $side, $productCode, $unitPriceTG, $quantity, $requestKey): object {
+                $player = DB::table('users')->where('id', $user->id)->lockForUpdate()->first();
+                if ($player === null) {
+                    throw new RuntimeException('Market player is missing.');
+                }
+
                 $product = DB::table('market_products')->where('code', $productCode)->first();
                 if ($product === null) {
                     throw new RuntimeException('Unknown market product.');
@@ -31,6 +37,16 @@ class MarketService
                 $existing = $this->replayedOrder($user, $side, $productCode, $unitPriceTG, $quantity, $requestKey);
                 if ($existing !== null) {
                     return $existing;
+                }
+
+                $maxOrders = config('game.market_max_orders_per_hour');
+                if (! is_int($maxOrders) || $maxOrders < 1 || $maxOrders > 10_000) {
+                    throw new RuntimeException('Invalid market velocity rule.');
+                }
+                $recentOrders = DB::table('market_orders')->where('owner_user_id', $user->id)
+                    ->where('created_at', '>=', now()->subHour())->count();
+                if ($recentOrders >= $maxOrders) {
+                    throw new RuntimeException('Market order velocity limit exceeded.');
                 }
 
                 $orderId = DB::table('market_orders')->insertGetId([
@@ -47,6 +63,7 @@ class MarketService
                 ]);
 
                 if ($side === 'buy') {
+                    $this->reserveBuyerCapacity($user, (int) $product->id, $quantity);
                     $this->reserveBuyerTG($user, $orderId, $unitPriceTG * $quantity);
                 } else {
                     $this->reserveSellerInventory($user, (int) $product->id, $quantity);
@@ -96,6 +113,9 @@ class MarketService
 
             $remaining = (int) $order->remaining_quantity;
             if ($order->side === 'buy') {
+                $inventory = $this->inventory((int) $user->id, (int) $order->product_id);
+                $this->updateInventory($inventory, (int) $inventory->quantity,
+                    (int) $inventory->reserved_quantity, (int) $inventory->buy_reserved_quantity - $remaining);
                 $free = $this->account('player:'.$user->id.':starter');
                 $reserved = $this->account('player:'.$user->id.':starter:reserved');
                 $amount = (int) $order->unit_price_tg * $remaining;
@@ -104,7 +124,8 @@ class MarketService
                 ], config('game.market_rules_version'));
             } else {
                 $inventory = $this->inventory((int) $user->id, (int) $order->product_id);
-                $this->updateInventory($inventory, (int) $inventory->quantity, (int) $inventory->reserved_quantity - $remaining);
+                $this->updateInventory($inventory, (int) $inventory->quantity,
+                    (int) $inventory->reserved_quantity - $remaining, (int) $inventory->buy_reserved_quantity);
             }
 
             $this->updateOrder($order, $remaining, 'cancelled');
@@ -130,13 +151,31 @@ class MarketService
         ], config('game.market_rules_version'));
     }
 
+    private function reserveBuyerCapacity(User $user, int $productId, int $quantity): void
+    {
+        DB::table('player_inventory')->insertOrIgnore([
+            'owner_user_id' => $user->id,
+            'product_id' => $productId,
+            'quantity' => 0,
+            'reserved_quantity' => 0,
+            'buy_reserved_quantity' => 0,
+        ]);
+        $inventory = $this->inventory((int) $user->id, $productId);
+        $this->capacity->assertCanReceive(
+            (int) $inventory->quantity, $quantity, (int) $inventory->buy_reserved_quantity
+        );
+        $this->updateInventory($inventory, (int) $inventory->quantity,
+            (int) $inventory->reserved_quantity, (int) $inventory->buy_reserved_quantity + $quantity);
+    }
+
     private function reserveSellerInventory(User $user, int $productId, int $quantity): void
     {
         $inventory = $this->inventory((int) $user->id, $productId);
         if ((int) $inventory->quantity - (int) $inventory->reserved_quantity < $quantity) {
             throw new RuntimeException('Insufficient available inventory.');
         }
-        $this->updateInventory($inventory, (int) $inventory->quantity, (int) $inventory->reserved_quantity + $quantity);
+        $this->updateInventory($inventory, (int) $inventory->quantity,
+            (int) $inventory->reserved_quantity + $quantity, (int) $inventory->buy_reserved_quantity);
     }
 
     private function matchOrder(int $orderId): void
@@ -150,6 +189,10 @@ class MarketService
             $opposite = DB::table('market_orders')->where('product_id', $incoming->product_id)
                 ->where('side', $incoming->side === 'buy' ? 'sell' : 'buy')
                 ->where('status', 'open')->where('owner_user_id', '!=', $incoming->owner_user_id);
+            $blockedCounterparts = $this->tradeBlocks->blockedCounterpartIds((int) $incoming->owner_user_id);
+            if ($blockedCounterparts !== []) {
+                $opposite->whereNotIn('owner_user_id', $blockedCounterparts);
+            }
             if ($incoming->side === 'buy') {
                 $opposite->where('unit_price_tg', '<=', $incoming->unit_price_tg)->orderBy('unit_price_tg');
             } else {
@@ -188,12 +231,12 @@ class MarketService
         }
         $reservedSpend = (int) $buy->unit_price_tg * $quantity;
         $sellerInventory = $this->inventory((int) $sell->owner_user_id, (int) $sell->product_id);
-        DB::table('player_inventory')->insertOrIgnore([
-            'owner_user_id' => $buy->owner_user_id, 'product_id' => $buy->product_id,
-            'quantity' => 0, 'reserved_quantity' => 0,
-        ]);
         $buyerInventory = $this->inventory((int) $buy->owner_user_id, (int) $buy->product_id);
-        $this->capacity->assertCanReceive((int) $buyerInventory->quantity, $quantity);
+        if ((int) $buyerInventory->buy_reserved_quantity < $quantity) {
+            throw new RuntimeException('Buyer capacity reservation is missing.');
+        }
+        $this->capacity->assertCanReceive((int) $buyerInventory->quantity, $quantity,
+            (int) $buyerInventory->buy_reserved_quantity - $quantity);
         if ((int) $sellerInventory->reserved_quantity < $quantity) {
             throw new RuntimeException('Seller inventory reservation is missing.');
         }
@@ -219,9 +262,9 @@ class MarketService
         ], config('game.market_rules_version'));
 
         $this->updateInventory($sellerInventory, (int) $sellerInventory->quantity - $quantity,
-            (int) $sellerInventory->reserved_quantity - $quantity);
+            (int) $sellerInventory->reserved_quantity - $quantity, (int) $sellerInventory->buy_reserved_quantity);
         $this->updateInventory($buyerInventory, (int) $buyerInventory->quantity + $quantity,
-            (int) $buyerInventory->reserved_quantity);
+            (int) $buyerInventory->reserved_quantity, (int) $buyerInventory->buy_reserved_quantity - $quantity);
         $this->updateOrder($buy, (int) $buy->remaining_quantity - $quantity,
             (int) $buy->remaining_quantity === $quantity ? 'filled' : 'open');
         $this->updateOrder($sell, (int) $sell->remaining_quantity - $quantity,
@@ -231,6 +274,9 @@ class MarketService
     private function account(string $key): object
     {
         $account = DB::table('tg_accounts')->where('account_key', $key)->first();
+        if ($account === null) {
+            $account = DB::table('tg_accounts')->where('account_key', $key)->lockForUpdate()->first();
+        }
         if ($account === null) {
             throw new RuntimeException('Terra Gold account is missing.');
         }
@@ -249,14 +295,16 @@ class MarketService
         return $inventory;
     }
 
-    private function updateInventory(object $inventory, int $quantity, int $reservedQuantity): void
+    private function updateInventory(object $inventory, int $quantity, int $reservedQuantity, int $buyReservedQuantity): void
     {
-        if ($quantity < 0 || $reservedQuantity < 0 || $reservedQuantity > $quantity) {
+        if ($quantity < 0 || $reservedQuantity < 0 || $reservedQuantity > $quantity || $buyReservedQuantity < 0) {
             throw new RuntimeException('Invalid inventory balance.');
         }
         $updated = DB::table('player_inventory')->where('id', $inventory->id)
             ->where('quantity', $inventory->quantity)->where('reserved_quantity', $inventory->reserved_quantity)
-            ->update(['quantity' => $quantity, 'reserved_quantity' => $reservedQuantity]);
+            ->where('buy_reserved_quantity', $inventory->buy_reserved_quantity)
+            ->update(['quantity' => $quantity, 'reserved_quantity' => $reservedQuantity,
+                'buy_reserved_quantity' => $buyReservedQuantity]);
         if ($updated !== 1) {
             throw new RuntimeException('Inventory changed during market operation.');
         }

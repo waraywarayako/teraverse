@@ -8,6 +8,7 @@ use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -84,6 +85,68 @@ class MySqlMarketConcurrencyTest extends TestCase
             ->where('request_key', $key)->count());
         $this->assertSame(99_960, app(TerraGoldLedger::class)->starterBalance($buyer));
         $this->assertSame(40, app(TerraGoldLedger::class)->reservedStarterBalance($buyer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_concurrent_buy_orders_cannot_reserve_the_same_storage_twice(): void
+    {
+        $buyer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($buyer);
+        DB::table('player_inventory')->insert([
+            'owner_user_id' => $buyer->id,
+            'product_id' => DB::table('market_products')->where('code', 'wheat')->value('id'),
+            'quantity' => 999_997,
+            'reserved_quantity' => 0,
+            'buy_reserved_quantity' => 0,
+        ]);
+
+        $orders = $this->runConcurrentBuys([
+            [$buyer, 'capacity-first-'.bin2hex(random_bytes(4)), 10, 3],
+            [$buyer, 'capacity-second-'.bin2hex(random_bytes(4)), 10, 3],
+        ], 'market-buy-capacity');
+
+        $this->assertCount(1, array_filter($orders, fn (array $order): bool => $order['status'] === 'open'));
+        $this->assertCount(1, array_filter($orders, fn (array $order): bool => $order['status'] === 'capacity-rejected'));
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $buyer->id, 'quantity' => 999_997, 'buy_reserved_quantity' => 3,
+        ]);
+        $this->assertSame(1, DB::table('market_orders')->where('owner_user_id', $buyer->id)->count());
+        $this->assertSame(99_970, app(TerraGoldLedger::class)->starterBalance($buyer));
+        $this->assertSame(30, app(TerraGoldLedger::class)->reservedStarterBalance($buyer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_concurrent_buy_orders_obey_one_remaining_hourly_slot(): void
+    {
+        $buyer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($buyer);
+        $productId = DB::table('market_products')->where('code', 'wheat')->value('id');
+        $now = now();
+        $olderOrders = [];
+        for ($index = 0; $index < 99; $index++) {
+            $olderOrders[] = [
+                'owner_user_id' => $buyer->id, 'product_id' => $productId,
+                'side' => 'buy', 'unit_price_tg' => 10, 'quantity' => 1,
+                'remaining_quantity' => 1, 'status' => 'cancelled',
+                'request_key' => 'older-buy-'.$index,
+                'created_at' => $now, 'updated_at' => $now,
+            ];
+        }
+        DB::table('market_orders')->insert($olderOrders);
+
+        $orders = $this->runConcurrentBuys([
+            [$buyer, 'hourly-first-'.bin2hex(random_bytes(4)), 10, 1],
+            [$buyer, 'hourly-second-'.bin2hex(random_bytes(4)), 10, 1],
+        ], 'market-buy-velocity');
+
+        $this->assertCount(1, array_filter($orders, fn (array $order): bool => $order['status'] === 'open'));
+        $this->assertCount(1, array_filter($orders, fn (array $order): bool => $order['status'] === 'velocity-rejected'));
+        $this->assertSame(100, DB::table('market_orders')->where('owner_user_id', $buyer->id)->count());
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $buyer->id, 'quantity' => 0, 'buy_reserved_quantity' => 1,
+        ]);
+        $this->assertSame(99_990, app(TerraGoldLedger::class)->starterBalance($buyer));
+        $this->assertSame(10, app(TerraGoldLedger::class)->reservedStarterBalance($buyer));
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
@@ -164,6 +227,37 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 50]);
         $this->assertDatabaseCount('production_jobs', 1);
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_capacity_migration_backfills_existing_open_buy_orders(): void
+    {
+        Artisan::call('migrate:rollback', ['--step' => 2, '--force' => true]);
+        $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
+
+        $buyer = User::factory()->create();
+        $buyerWithoutStock = User::factory()->create();
+        $productId = DB::table('market_products')->where('code', 'wheat')->value('id');
+        DB::table('player_inventory')->insert([
+            'owner_user_id' => $buyer->id, 'product_id' => $productId,
+            'quantity' => 2, 'reserved_quantity' => 0,
+        ]);
+        foreach ([$buyer, $buyerWithoutStock] as $user) {
+            DB::table('market_orders')->insert([
+                'owner_user_id' => $user->id, 'product_id' => $productId,
+                'side' => 'buy', 'unit_price_tg' => 10, 'quantity' => 3,
+                'remaining_quantity' => 3, 'status' => 'open',
+                'request_key' => 'legacy-buy-'.$user->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        Artisan::call('migrate', ['--force' => true]);
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $buyer->id, 'quantity' => 2, 'buy_reserved_quantity' => 3,
+        ]);
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $buyerWithoutStock->id, 'quantity' => 0, 'buy_reserved_quantity' => 3,
+        ]);
     }
 
     /** @return array{User, User, User} */

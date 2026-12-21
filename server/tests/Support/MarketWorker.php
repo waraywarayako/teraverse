@@ -35,6 +35,30 @@ try {
             $user, 'sell', 'wheat', (int) $unitPriceTG, (int) $quantity, $requestKey
         );
         echo json_encode(['id' => $order->id, 'status' => $order->status]);
+    } elseif ($operation === 'market-buy-capacity') {
+        try {
+            $order = app(MarketService::class)->place(
+                $user, 'buy', 'wheat', (int) $unitPriceTG, (int) $quantity, $requestKey
+            );
+            echo json_encode(['id' => $order->id, 'status' => $order->status]);
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() !== 'Wheat inventory capacity exceeded.') {
+                throw $exception;
+            }
+            echo json_encode(['id' => 0, 'status' => 'capacity-rejected']);
+        }
+    } elseif ($operation === 'market-buy-velocity') {
+        try {
+            $order = app(MarketService::class)->place(
+                $user, 'buy', 'wheat', (int) $unitPriceTG, (int) $quantity, $requestKey
+            );
+            echo json_encode(['id' => $order->id, 'status' => $order->status]);
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() !== 'Market order velocity limit exceeded.') {
+                throw $exception;
+            }
+            echo json_encode(['id' => 0, 'status' => 'velocity-rejected']);
+        }
     } elseif ($operation === 'npc-purchase') {
         $purchase = app(NpcSupplyService::class)->purchaseWheat($user, (int) $quantity, $requestKey);
         echo json_encode(['id' => $purchase->id, 'status' => 'purchased']);

@@ -61,6 +61,28 @@ class NpcSupplyService
                     throw new RuntimeException('NPC supply TG account is missing.');
                 }
 
+                DB::table('player_inventory')->insertOrIgnore([
+                    'owner_user_id' => $buyer->id,
+                    'product_id' => $supply->product_id,
+                    'quantity' => 0,
+                    'reserved_quantity' => 0,
+                    'buy_reserved_quantity' => 0,
+                ]);
+                $inventory = DB::table('player_inventory')->where('owner_user_id', $buyer->id)
+                    ->where('product_id', $supply->product_id)->lockForUpdate()->first();
+                if ($inventory === null) {
+                    throw new RuntimeException('Player inventory is unavailable.');
+                }
+                $this->capacity->assertCanReceive((int) $inventory->quantity, $quantity,
+                    (int) $inventory->buy_reserved_quantity);
+                $updatedInventory = DB::table('player_inventory')->where('id', $inventory->id)
+                    ->where('quantity', $inventory->quantity)
+                    ->where('buy_reserved_quantity', $inventory->buy_reserved_quantity)
+                    ->update(['quantity' => (int) $inventory->quantity + $quantity]);
+                if ($updatedInventory !== 1) {
+                    throw new RuntimeException('Player inventory changed during purchase.');
+                }
+
                 $purchaseId = DB::table('npc_supply_purchases')->insertGetId([
                     'buyer_user_id' => $buyer->id,
                     'product_id' => $supply->product_id,
@@ -81,25 +103,6 @@ class NpcSupplyService
                     ->update(['available_quantity' => (int) $supply->available_quantity - $quantity, 'updated_at' => now()]);
                 if ($updatedSupply !== 1) {
                     throw new RuntimeException('NPC wheat stock changed during purchase.');
-                }
-
-                DB::table('player_inventory')->insertOrIgnore([
-                    'owner_user_id' => $buyer->id,
-                    'product_id' => $supply->product_id,
-                    'quantity' => 0,
-                    'reserved_quantity' => 0,
-                ]);
-                $inventory = DB::table('player_inventory')->where('owner_user_id', $buyer->id)
-                    ->where('product_id', $supply->product_id)->lockForUpdate()->first();
-                if ($inventory === null) {
-                    throw new RuntimeException('Player inventory is unavailable.');
-                }
-                $this->capacity->assertCanReceive((int) $inventory->quantity, $quantity);
-                $updatedInventory = DB::table('player_inventory')->where('id', $inventory->id)
-                    ->where('quantity', $inventory->quantity)
-                    ->update(['quantity' => (int) $inventory->quantity + $quantity]);
-                if ($updatedInventory !== 1) {
-                    throw new RuntimeException('Player inventory changed during purchase.');
                 }
 
                 return DB::table('npc_supply_purchases')->where('id', $purchaseId)->first();

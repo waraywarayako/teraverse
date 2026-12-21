@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — market storage and abuse guards
+
+- Reserved future wheat storage for open buy orders, including migration backfill, partial-fill consumption and cancellation release.
+- Added a configurable rolling-hour order limit and an internal symmetric trade-block list for explicitly recorded account pairs.
+- Added SQLite and multi-process MySQL tests for storage, velocity and legacy migration behavior; kept the player order API closed.
+
 ## Unreleased — wheat inventory ceiling and market race
 
 - Added one configurable wheat inventory ceiling enforced by production completion, finite NPC purchases and internal market fills.

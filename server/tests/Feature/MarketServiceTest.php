@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Economy\MarketService;
+use App\Economy\MarketTradeBlocks;
+use App\Economy\NpcSupplyService;
 use App\Economy\TerraGoldLedger;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -214,6 +216,95 @@ class MarketServiceTest extends TestCase
         $this->assertSame('filled', $buy->status);
         $this->assertDatabaseHas('market_orders', ['id' => $sell->id, 'remaining_quantity' => 2]);
         $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $buyer->id, 'quantity' => 3]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_buy_order_reserves_storage_until_fill_or_cancellation(): void
+    {
+        [$seller, $buyer] = $this->playersWithWheat();
+        config()->set('game.wheat_inventory_capacity', 5);
+        $market = app(MarketService::class);
+        $buy = $market->place($buyer, 'buy', 'wheat', 10, 4, 'storage-buy-01');
+        $this->assertSame('open', $buy->status);
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $buyer->id, 'quantity' => 0, 'buy_reserved_quantity' => 4,
+        ]);
+
+        try {
+            app(NpcSupplyService::class)->purchaseWheat($buyer, 2, 'storage-npc-01');
+            $this->fail('Expected reserved storage to block a depot purchase.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Wheat inventory capacity exceeded.', $exception->getMessage());
+        }
+        $this->assertDatabaseCount('npc_supply_purchases', 0);
+        $this->assertDatabaseHas('npc_supplies', ['available_quantity' => 10_000]);
+
+        $market->place($seller, 'sell', 'wheat', 10, 2, 'storage-sell-1');
+        $this->assertDatabaseHas('market_orders', ['id' => $buy->id, 'remaining_quantity' => 2, 'status' => 'open']);
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $buyer->id, 'quantity' => 2, 'buy_reserved_quantity' => 2,
+        ]);
+        $this->assertTrue($market->cancel($buyer, (int) $buy->id));
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $buyer->id, 'quantity' => 2, 'buy_reserved_quantity' => 0,
+        ]);
+        app(NpcSupplyService::class)->purchaseWheat($buyer, 3, 'storage-npc-02');
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $buyer->id, 'quantity' => 5, 'buy_reserved_quantity' => 0,
+        ]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_hourly_order_limit_counts_cancellations_but_allows_replay(): void
+    {
+        [, $buyer] = $this->playersWithWheat();
+        config()->set('game.market_max_orders_per_hour', 2);
+        $market = app(MarketService::class);
+        $first = $market->place($buyer, 'buy', 'wheat', 10, 1, 'velocity-buy-01');
+        $this->assertTrue($market->cancel($buyer, (int) $first->id));
+        $market->place($buyer, 'buy', 'wheat', 10, 1, 'velocity-buy-02');
+        $this->assertSame($first->id, $market->place($buyer, 'buy', 'wheat', 10, 1, 'velocity-buy-01')->id);
+
+        try {
+            $market->place($buyer, 'buy', 'wheat', 10, 1, 'velocity-buy-03');
+            $this->fail('Expected the hourly market order limit.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Market order velocity limit exceeded.', $exception->getMessage());
+        }
+        $this->assertDatabaseCount('market_orders', 2);
+        $this->assertSame(10, app(TerraGoldLedger::class)->reservedStarterBalance($buyer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+
+        $this->travel(61)->minutes();
+        $third = $market->place($buyer, 'buy', 'wheat', 10, 1, 'velocity-buy-03');
+        $this->assertSame('open', $third->status);
+        $this->assertDatabaseCount('market_orders', 3);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_recorded_related_pair_cannot_match_but_other_buyer_can(): void
+    {
+        [$seller, $relatedBuyer] = $this->playersWithWheat();
+        $otherBuyer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($otherBuyer);
+        $blocks = app(MarketTradeBlocks::class);
+        $blocks->block($seller, $relatedBuyer, 'Linked test accounts');
+        $blocks->block($relatedBuyer, $seller, 'Linked test accounts');
+        $this->assertDatabaseCount('market_trade_blocks', 1);
+
+        $market = app(MarketService::class);
+        $relatedBuy = $market->place($relatedBuyer, 'buy', 'wheat', 10, 2, 'linked-buy-01');
+        $sell = $market->place($seller, 'sell', 'wheat', 10, 2, 'linked-sell-01');
+        $this->assertSame('open', $relatedBuy->status);
+        $this->assertSame('open', $sell->status);
+        $this->assertDatabaseCount('market_fills', 0);
+
+        $otherBuy = $market->place($otherBuyer, 'buy', 'wheat', 10, 2, 'other-buy-01');
+        $this->assertSame('filled', $otherBuy->status);
+        $this->assertDatabaseHas('market_orders', ['id' => $relatedBuy->id, 'status' => 'open']);
+        $this->assertDatabaseHas('market_fills', [
+            'buy_order_id' => $otherBuy->id, 'sell_order_id' => $sell->id, 'quantity' => 2,
+        ]);
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 

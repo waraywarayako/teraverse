@@ -46,6 +46,7 @@ class ProductionController extends Controller
             'wheatInventory' => [
                 'quantity' => (int) ($inventory->quantity ?? 0),
                 'reservedQuantity' => (int) ($inventory->reserved_quantity ?? 0),
+                'buyReservedQuantity' => (int) ($inventory->buy_reserved_quantity ?? 0),
                 'capacity' => $this->capacity->limit(),
             ],
         ]);

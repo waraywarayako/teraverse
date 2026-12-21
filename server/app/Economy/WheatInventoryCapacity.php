@@ -16,10 +16,11 @@ class WheatInventoryCapacity
         return $limit;
     }
 
-    public function assertCanReceive(int $currentQuantity, int $incomingQuantity): void
+    public function assertCanReceive(int $currentQuantity, int $incomingQuantity, int $buyReservedQuantity = 0): void
     {
         $limit = $this->limit();
-        if ($currentQuantity < 0 || $incomingQuantity < 1 || $currentQuantity > $limit - $incomingQuantity) {
+        if ($currentQuantity < 0 || $incomingQuantity < 1 || $buyReservedQuantity < 0
+            || $currentQuantity > $limit - $incomingQuantity - $buyReservedQuantity) {
             throw new RuntimeException('Wheat inventory capacity exceeded.');
         }
     }

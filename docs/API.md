@@ -10,7 +10,7 @@
 
 `GET /api/production/state` requires `game:read` and returns the configured `grow-wheat` recipe, owned starter workers, the latest 20 jobs and wheat inventory. Registration creates two idle workers. `POST /api/production/jobs` requires an actual `game:play` bearer token and accepts `{ "workerId": 1, "requestKey": "grow-wheat-001" }`. It reserves one idle owned worker, moves 50 starter TG to a system operations account, and stores a job with a server-set 10-minute ready time and 100-wheat output. Replaying the same key returns the original job; changing its worker returns 409. `POST /api/production/jobs/{job}/complete` requires `game:play` and an empty body. Before ready time it returns 409; after ready time it atomically adds wheat, frees the worker and marks the job completed. Repeated completion returns the same completed job without new stock. If the configured wheat inventory ceiling (default 1,000,000 units per player) would be exceeded, completion returns 409 and the job remains pending until stock space is available. Both mutation routes are throttled to ten requests per minute per client. The client cannot supply output, cost or ready time. This is an early backend production rule; plots, equipment, inputs and automatic scheduling are still pending.
 
-The `wheatInventory` state object includes `quantity`, `reservedQuantity` and the current `capacity`, so a client can show remaining stock space before starting another job.
+The `wheatInventory` state object includes held `quantity`, sell-side `reservedQuantity`, open-buy `buyReservedQuantity` and current `capacity`, so a client can show remaining stock space before starting another job.
 
 ## Node economic sandbox (`127.0.0.1:4173` locally)
 
