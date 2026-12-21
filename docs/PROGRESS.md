@@ -2,7 +2,7 @@
 
 ## 2026-12-20 UTC — Codex, internal market settlement slice
 
-Branch: `main`; verified starting commit and remote head: `94c16e34f171bf8bd64ca9f6e9c1c62aeaaa24e3`. The owner authorized continued work and a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Record the resulting commit and remote status with `git log -1`, `git status --short --branch` and `git ls-remote origin refs/heads/main` after this slice.
+Branch: `main`; last verified code commit: `68ae40b` (`Add atomic internal market settlement`), based on prior remote head `94c16e34f171bf8bd64ca9f6e9c1c62aeaaa24e3`. The owner authorized continued work and a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check `git log -1`, `git status --short --branch` and `git ls-remote origin refs/heads/main` for the final documentation commit and remote state.
 
 Milestone B remains **in progress**. Added an internal Laravel `MarketService` backed by migrations for wheat, player inventory, buy/sell orders and fills. Buy orders reserve starter-origin TG; sell orders reserve stock. Crossing orders use the seller's ask, refund unused bid reservation, atomically transfer inventory/TG and post configurable 2% virtual sale tax plus 1% market fee. Self-trades are skipped. Partial fills and cancellation release remaining reservations. Player request keys prevent replay with changed terms. The wallet statement now reports available and reserved starter TG; eligible TG remains zero. The market service has no HTTP route and stock currently comes only from test fixtures, so it is not a playable market.
 
