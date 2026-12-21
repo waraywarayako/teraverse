@@ -1,5 +1,25 @@
 # PROGRESS
 
+## 2026-12-20 UTC — Codex, internal market settlement slice
+
+Branch: `main`; verified starting commit and remote head: `94c16e34f171bf8bd64ca9f6e9c1c62aeaaa24e3`. The owner authorized continued work and a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Record the resulting commit and remote status with `git log -1`, `git status --short --branch` and `git ls-remote origin refs/heads/main` after this slice.
+
+Milestone B remains **in progress**. Added an internal Laravel `MarketService` backed by migrations for wheat, player inventory, buy/sell orders and fills. Buy orders reserve starter-origin TG; sell orders reserve stock. Crossing orders use the seller's ask, refund unused bid reservation, atomically transfer inventory/TG and post configurable 2% virtual sale tax plus 1% market fee. Self-trades are skipped. Partial fills and cancellation release remaining reservations. Player request keys prevent replay with changed terms. The wallet statement now reports available and reserved starter TG; eligible TG remains zero. The market service has no HTTP route and stock currently comes only from test fixtures, so it is not a playable market.
+
+Files changed: `server/app/Economy/{MarketService,TerraGoldLedger}.php`, `server/app/Http/Controllers/AuthController.php`, `server/config/game.php`, `server/database/migrations/2026_12_20_120000_create_market_tables.php`, `server/tests/Feature/MarketServiceTest.php`, `README.md`, `server/README.md`, `CHANGELOG.md`, and the shared `docs/{API,ARCHITECTURE,DATABASE,DECISIONS,DEPLOYMENT,GAME_RULES,KNOWN_ISSUES,NEXT_TASKS,PROGRESS,SECURITY,TESTING,TREASURY}.md` files.
+
+Verification on this machine:
+
+- `cd server; php artisan test --compact` — 17 passed, 144 assertions, 0 failed. Earlier focused `php artisan test --compact --filter=MarketServiceTest` — 7 passed, 63 assertions before adding the opposite-arrival-order test.
+- `cd server; php vendor/bin/pint --test --format agent` — passed.
+- `npm run typecheck` — passed with no diagnostics.
+- `npm test` — 13 passed, 0 failed.
+- `npm run setup:server` — applied `2026_12_20_120000_create_market_tables` to ignored local SQLite and reported ready; no production database was touched.
+- `cd server; php artisan migrate:status` — market migration shown as batch 3, `Ran`.
+- `git diff --check` — no whitespace errors before staging.
+
+Next action: add a genuine production/inventory source and verify order transaction concurrency, replay and restart behavior on MySQL before opening authenticated order routes. Add related-account/circular-trade checks and persistent audit/config controls. Preserve zero eligibility and disabled real payment/withdrawal flags. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-20 UTC — Codex, typed foundation and starter TG ledger
 
 Branch: `main`; last verified code commit: `2010fd6` (`Add typed sandbox contracts and capped starter ledger API`), based on prior remote head `ef3eb00509e498e7ba5ee88858a230481c7217bd`. The owner authorized a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check `git log -1`, `git status --short --branch` and `git ls-remote origin refs/heads/main` for the final documentation commit and remote state.

@@ -2,8 +2,8 @@
 
 ## Highest priority — continue Milestone A and B from the verified starter ledger
 
-1. Add server-authoritative inventory, buy/sell orders and settled fills to Laravel, using reviewed migrations and one atomic transaction for reservation, inventory transfer and zero-sum TG postings. Add duplicate-request, rollback, self-trade and concurrent MySQL tests before exposing a player market. Maintain starter-origin restrictions and zero reward eligibility. The current ledger covers capped starter issuance and read-only statements only.
-2. Verify MySQL and Redis locally; test migration and transaction behavior on MySQL. Add explicit reservation accounts and durable audit history. Keep the working Node aggregate sandbox as a design reference until a tested migration exists. Add a first-party browser session/CSRF flow and role authorization before any production-facing UI/API.
+1. Verify the new internal market order/settlement flow on MySQL, including concurrent duplicate requests, two buyers competing for stock, rollback, restart recovery and lock-order behavior. Add related-account/circular-trade protections and an inventory source tied to production or finite NPC supply. Only then expose authenticated, rate-limited player order/cancel/read routes. Current SQLite feature tests cover sequential transactions, replay, self-trade, partial fills and reservations; the market has no HTTP route.
+2. Verify MySQL and Redis locally. Extend the starter-only reservation accounts to other origin classes without converting ineligible TG into eligible funds. Add durable event audits, production/worker/inventory lifecycle, versioned rule approval and role authorization. Keep the working Node aggregate sandbox as a design reference until a tested migration exists. Add a first-party browser session/CSRF flow before any production-facing UI.
 
 ## Continue Milestone B after that foundation
 

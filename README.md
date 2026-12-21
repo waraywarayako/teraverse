@@ -16,7 +16,7 @@ Open `http://127.0.0.1:4173`. The server binds only to loopback. To change the p
 
 ## Laravel API foundation
 
-The `server/` app is separate from the aggregate sandbox. It provides account registration/login, bearer-token profile access, logout, capped starter TG issuance, and an authenticated wallet statement. Registration credits 100,000 test TG through a zero-sum ledger. It does not create a game business. For a fresh clone:
+The `server/` app is separate from the aggregate sandbox. It provides account registration/login, bearer-token profile access, logout, capped starter TG issuance, and an authenticated wallet statement. Registration credits 100,000 test TG through a zero-sum ledger. A tested internal market service now matches wheat orders using reserved stock/TG and atomic settlement; there is no player order API or production flow yet. For a fresh clone:
 
 ```powershell
 npm ci

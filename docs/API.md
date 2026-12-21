@@ -4,7 +4,7 @@
 
 `POST /api/auth/register` accepts `name`, normalized `email`, `password` and `password_confirmation`; it atomically creates an account, 100,000 starter TG in the capped ledger and a 30-day `game:read` bearer token. The global starter issuance cap is 10 billion TG; exhaustion returns 503 and rolls back registration. `POST /api/auth/login` accepts email/password and returns a new token. `GET /api/auth/me` returns id/name/email and a wallet summary when sent `Authorization: Bearer <token>`. `POST /api/auth/logout` revokes the presented token. Registration and login are throttled to five requests per minute per client. Validation errors are JSON. No land, business or admin privilege is created at registration. These are local development endpoints; role-based admin and browser session/CSRF flows remain tasks.
 
-`GET /api/wallet/statement` requires a bearer token with `game:read`. It returns `totalTG`, `starterTG`, `eligibleTG` (always zero) and that player's ledger `entries` with transaction ID, reason, rules version, origin, signed TG delta and posting time. A caller cannot select another user by query parameter. There are no transfer, top-up, conversion or withdrawal routes.
+`GET /api/wallet/statement` requires a bearer token with `game:read`. It returns `totalTG`, available `starterTG`, `reservedTG`, `eligibleTG` (always zero) and that player's ledger `entries` with transaction ID, reason, rules version, origin, account key, signed TG delta and posting time. A caller cannot select another user by query parameter. The market service is internal and has no HTTP routes yet. There are no public transfer, order, top-up, conversion or withdrawal routes.
 
 ## Node economic sandbox (`127.0.0.1:4173` locally)
 

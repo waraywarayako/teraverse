@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — internal market settlement slice
+
+- Added wheat inventory, buy/sell orders, reservation accounting and persisted fills to the Laravel API database.
+- Added atomic matching at the seller's ask, price-improvement refunds, virtual sale tax/market fee postings, idempotent order keys, self-trade protection and cancellation release.
+- Added transaction tests; kept the player order API closed until inventory production and MySQL concurrency checks exist.
+
 ## Unreleased — typed contracts and Laravel API foundation
 
 - Added project-local TypeScript typechecking and shared simulation/API contracts.

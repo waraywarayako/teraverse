@@ -119,16 +119,18 @@ class AuthController extends Controller
         return null;
     }
 
-    /** @return array{id: int, name: string, email: string, wallet: array{starterTG: int, eligibleTG: int, totalTG: int}} */
+    /** @return array{id: int, name: string, email: string, wallet: array{starterTG: int, reservedTG: int, eligibleTG: int, totalTG: int}} */
     private function publicUser(User $user): array
     {
         $starterTG = $this->ledger->starterBalance($user);
+        $reservedTG = $this->ledger->reservedStarterBalance($user);
 
         return [
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
-            'wallet' => ['starterTG' => $starterTG, 'eligibleTG' => 0, 'totalTG' => $starterTG],
+            'wallet' => ['starterTG' => $starterTG, 'reservedTG' => $reservedTG,
+                'eligibleTG' => 0, 'totalTG' => $starterTG + $reservedTG],
         ];
     }
 }

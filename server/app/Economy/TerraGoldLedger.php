@@ -93,7 +93,74 @@ class TerraGoldLedger
             ->value('balance_tg') ?? 0);
     }
 
-    /** @return array{totalTG: int, starterTG: int, eligibleTG: int, entries: list<array{id: int, reason: string, rulesVersion: string, origin: string, deltaTG: int, postedAt: string}>} */
+    public function reservedStarterBalance(User $user): int
+    {
+        return (int) (DB::table('tg_accounts')->where('account_key', 'player:'.$user->id.':starter:reserved')
+            ->value('balance_tg') ?? 0);
+    }
+
+    /** @param array<int, int> $deltasByAccount */
+    public function post(string $key, string $reason, array $deltasByAccount, ?string $rulesVersion = null): int
+    {
+        return DB::transaction(fn (): int => $this->postLocked($key, $reason, $deltasByAccount, $rulesVersion), attempts: 3);
+    }
+
+    /** @param array<int, int> $deltasByAccount */
+    private function postLocked(string $key, string $reason, array $deltasByAccount, ?string $rulesVersion): int
+    {
+        if ($deltasByAccount === [] || array_sum($deltasByAccount) !== 0
+            || count(array_filter($deltasByAccount, fn (int $delta): bool => $delta !== 0)) < 2) {
+            throw new RuntimeException('Terra Gold posting is not balanced.');
+        }
+
+        $existing = DB::table('tg_transactions')->where('idempotency_key', $key)->value('id');
+        if ($existing !== null) {
+            return (int) $existing;
+        }
+
+        $accounts = DB::table('tg_accounts')->whereIn('id', array_keys($deltasByAccount))
+            ->orderBy('id')->lockForUpdate()->get();
+        if ($accounts->count() !== count($deltasByAccount)) {
+            throw new RuntimeException('Terra Gold account is missing.');
+        }
+
+        foreach ($accounts as $account) {
+            $next = (int) $account->balance_tg + $deltasByAccount[$account->id];
+            if (! is_int($next) || ($account->account_key !== 'system:issuer' && $next < 0)) {
+                throw new RuntimeException('Insufficient Terra Gold balance.');
+            }
+        }
+
+        $transactionId = DB::table('tg_transactions')->insertGetId([
+            'idempotency_key' => $key,
+            'reason' => $reason,
+            'rules_version' => $rulesVersion ?? config('game.rules_version'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach ($accounts as $account) {
+            $delta = $deltasByAccount[$account->id];
+            if ($delta === 0) {
+                continue;
+            }
+            DB::table('tg_postings')->insert([
+                'transaction_id' => $transactionId,
+                'account_id' => $account->id,
+                'delta_tg' => $delta,
+            ]);
+            $updated = DB::table('tg_accounts')->where('id', $account->id)
+                ->where('balance_tg', $account->balance_tg)
+                ->update(['balance_tg' => (int) $account->balance_tg + $delta, 'updated_at' => now()]);
+            if ($updated !== 1) {
+                throw new RuntimeException('Terra Gold account changed during posting.');
+            }
+        }
+
+        return $transactionId;
+    }
+
+    /** @return array{totalTG: int, starterTG: int, reservedTG: int, eligibleTG: int, entries: list<array{id: int, reason: string, rulesVersion: string, origin: string, accountKey: string, deltaTG: int, postedAt: string}>} */
     public function statement(User $user): array
     {
         $entries = DB::table('tg_postings as posting')
@@ -101,22 +168,26 @@ class TerraGoldLedger
             ->join('tg_transactions as transaction', 'transaction.id', '=', 'posting.transaction_id')
             ->where('account.owner_user_id', $user->id)
             ->orderBy('transaction.id')
+            ->orderBy('posting.id')
             ->get([
                 'transaction.id', 'transaction.reason', 'transaction.rules_version',
-                'transaction.created_at', 'account.origin', 'posting.delta_tg',
+                'transaction.created_at', 'account.origin', 'account.account_key', 'posting.delta_tg',
             ])->map(fn (object $row): array => [
                 'id' => (int) $row->id,
                 'reason' => $row->reason,
                 'rulesVersion' => $row->rules_version,
                 'origin' => $row->origin,
+                'accountKey' => $row->account_key,
                 'deltaTG' => (int) $row->delta_tg,
                 'postedAt' => $row->created_at,
             ])->all();
         $starterTG = $this->starterBalance($user);
+        $reservedTG = $this->reservedStarterBalance($user);
 
         return [
-            'totalTG' => $starterTG,
+            'totalTG' => $starterTG + $reservedTG,
             'starterTG' => $starterTG,
+            'reservedTG' => $reservedTG,
             'eligibleTG' => 0,
             'entries' => $entries,
         ];
