@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Economy\MarketReviewerRoles;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -18,6 +19,7 @@ class AuthController extends Controller
     public function __construct(
         private readonly TerraGoldLedger $ledger,
         private readonly WheatProductionService $production,
+        private readonly MarketReviewerRoles $reviewerRoles,
     ) {}
 
     public function register(Request $request): JsonResponse
@@ -76,9 +78,14 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid credentials.'], 401);
         }
 
+        $abilities = ['game:read', 'game:play'];
+        if ($this->reviewerRoles->has($user)) {
+            $abilities[] = 'market:review';
+        }
+
         return response()->json([
             'user' => $this->publicUser($user),
-            'token' => $user->createToken('terraverse-client', ['game:read', 'game:play'], now()->addDays(30))->plainTextToken,
+            'token' => $user->createToken('terraverse-client', $abilities, now()->addDays(30))->plainTextToken,
         ]);
     }
 

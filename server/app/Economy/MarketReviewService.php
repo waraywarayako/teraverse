@@ -2,18 +2,22 @@
 
 namespace App\Economy;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class MarketReviewService
 {
-    public function __construct(private readonly WheatMarketMonitor $monitor) {}
+    public function __construct(
+        private readonly WheatMarketMonitor $monitor,
+        private readonly MarketReviewerRoles $reviewerRoles,
+    ) {}
 
-    /** @return array{periodDays: int, signals: int, opened: int, refreshed: int, unchanged: int, stale: int} */
+    /** @return array{periodDays: int, signals: int, opened: int, refreshed: int, reopened: int, unchanged: int, stale: int} */
     public function scanWheat(int $periodDays): array
     {
         $result = ['periodDays' => $periodDays, 'signals' => 0, 'opened' => 0,
-            'refreshed' => 0, 'unchanged' => 0, 'stale' => 0];
+            'refreshed' => 0, 'reopened' => 0, 'unchanged' => 0, 'stale' => 0];
         $asOfDate = now('UTC')->toDateString();
         foreach ($this->monitor->signals($periodDays) as $signal) {
             $result['signals']++;
@@ -48,8 +52,10 @@ class MarketReviewService
                     return 'unchanged';
                 }
 
-                $kind = $inserted === 1 ? 'opened' : 'refreshed';
+                $reopened = $case->status === 'dismissed' && $signal['lastFillId'] > (int) $case->last_fill_id;
+                $kind = $inserted === 1 ? 'opened' : ($reopened ? 'reopened' : 'refreshed');
                 DB::table('market_review_cases')->where('id', $case->id)->update([
+                    'status' => $reopened ? 'open' : $case->status,
                     'last_fill_id' => $signal['lastFillId'],
                     'fill_count' => $signal['fillCount'],
                     'volume' => $signal['volume'],
@@ -98,5 +104,53 @@ class MarketReviewService
                 'reasons' => json_decode($case->reasons, true, flags: JSON_THROW_ON_ERROR),
                 'updatedAt' => $case->updated_at,
             ])->all();
+    }
+
+    public function dismiss(User $actor, int $caseId, string $reason): object
+    {
+        if ($caseId < 1 || ! preg_match('/^[A-Za-z0-9 _.,-]{8,120}$/', $reason)) {
+            throw new RuntimeException('Invalid market review decision.');
+        }
+
+        return DB::transaction(function () use ($actor, $caseId, $reason): object {
+            if (DB::table('users')->where('id', $actor->id)->lockForUpdate()->first() === null
+                || ! $this->reviewerRoles->has($actor)) {
+                throw new RuntimeException('Market reviewer role required.');
+            }
+            $case = DB::table('market_review_cases')->where('id', $caseId)->lockForUpdate()->first();
+            if ($case === null) {
+                throw new RuntimeException('Market review case not found.');
+            }
+            if ($case->status === 'dismissed') {
+                $decision = DB::table('market_review_decisions')->where('case_id', $caseId)
+                    ->where('evidence_hash', $case->evidence_hash)
+                    ->where('action', 'dismissed')->first();
+                if ($decision !== null && (int) $decision->actor_user_id === (int) $actor->id
+                    && $decision->reason === $reason) {
+                    return $case;
+                }
+
+                throw new RuntimeException('Market review case already decided.');
+            }
+            if ($case->status !== 'open') {
+                throw new RuntimeException('Market review case already decided.');
+            }
+
+            $now = now('UTC');
+            DB::table('market_review_cases')->where('id', $caseId)->update([
+                'status' => 'dismissed', 'updated_at' => $now,
+            ]);
+            DB::table('market_review_decisions')->insert([
+                'case_id' => $caseId,
+                'actor_user_id' => $actor->id,
+                'action' => 'dismissed',
+                'evidence_hash' => $case->evidence_hash,
+                'reason' => $reason,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return DB::table('market_review_cases')->where('id', $caseId)->first();
+        }, attempts: 3);
     }
 }

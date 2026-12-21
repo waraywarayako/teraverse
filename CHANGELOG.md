@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — market reviewer access and dismissal
+
+- Added a local-only, audited market reviewer role grant/revoke command; reviewer login receives a scoped `market:review` bearer ability.
+- Added role-and-token-gated case listing and idempotent dismissal with a recorded actor and reason. New fills can reopen a dismissed case for review; no trade block is created.
+
 ## Unreleased — durable wheat review signals
 
 - Persisted repeated or two-way wheat trading-pair signals as idempotent review cases with append-only evidence events.

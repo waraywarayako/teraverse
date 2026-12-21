@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MarketHistoryController;
+use App\Http\Controllers\MarketReviewController;
 use App\Http\Controllers\MarketRulesController;
 use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\SupplyController;
@@ -22,6 +23,10 @@ Route::get('/wallet/statement', [WalletController::class, 'statement'])->middlew
 Route::get('/market/wheat/rules', [MarketRulesController::class, 'wheat'])->middleware('auth:sanctum');
 Route::get('/market/wheat/history', [MarketHistoryController::class, 'wheat'])
     ->middleware(['auth:sanctum', 'throttle:30,1']);
+Route::get('/admin/market/review-cases', [MarketReviewController::class, 'index'])
+    ->middleware(['auth:sanctum', 'throttle:30,1']);
+Route::post('/admin/market/review-cases/{case}/dismiss', [MarketReviewController::class, 'dismiss'])
+    ->whereNumber('case')->middleware(['auth:sanctum', 'throttle:5,1']);
 Route::get('/supply/wheat', [SupplyController::class, 'wheat'])->middleware('auth:sanctum');
 Route::post('/supply/wheat/purchase', [SupplyController::class, 'purchaseWheat'])
     ->middleware(['auth:sanctum', 'throttle:10,1']);

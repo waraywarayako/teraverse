@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Economy\MarketReviewerRoles;
+use App\Economy\MarketReviewService;
 use App\Economy\MarketService;
 use App\Economy\TerraGoldLedger;
 use App\Models\User;
@@ -35,7 +37,7 @@ class MarketReviewServiceTest extends TestCase
 
         $this->assertSame(0, Artisan::call('market:scan-wheat'));
         $this->assertSame(['periodDays' => 7, 'signals' => 1, 'opened' => 1, 'refreshed' => 0,
-            'unchanged' => 0, 'stale' => 0], json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR));
+            'reopened' => 0, 'unchanged' => 0, 'stale' => 0], json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR));
         $this->assertDatabaseCount('market_review_cases', 1);
         $this->assertDatabaseCount('market_review_events', 1);
         $case = DB::table('market_review_cases')->first();
@@ -67,5 +69,27 @@ class MarketReviewServiceTest extends TestCase
         $this->assertSame(1, Artisan::call('market:scan-wheat', ['--days' => 31]));
         $this->assertSame(1, Artisan::call('market:review-cases', ['--limit' => 101]));
         $this->assertDatabaseCount('market_review_events', 2);
+
+        $reviewer = User::factory()->create();
+        app(MarketReviewerRoles::class)->grant($reviewer, 'Local review test grant');
+        $reviews = app(MarketReviewService::class);
+        $reviews->dismiss($reviewer, (int) $case->id, 'False positive review');
+        $this->assertDatabaseHas('market_review_cases', ['id' => $case->id, 'status' => 'dismissed']);
+
+        $market->place($seller, 'sell', 'wheat', 10, 1, 'case-sell-005');
+        $market->place($buyer, 'buy', 'wheat', 10, 1, 'case-buy-0005');
+        $this->assertSame(0, Artisan::call('market:scan-wheat'));
+        $this->assertSame(1, json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR)['reopened']);
+        $this->assertDatabaseHas('market_review_cases', ['id' => $case->id, 'status' => 'open', 'fill_count' => 5]);
+        $this->assertDatabaseCount('market_review_events', 3);
+        $this->assertDatabaseHas('market_review_events', ['case_id' => $case->id, 'kind' => 'reopened']);
+        $reviews->dismiss($reviewer, (int) $case->id, 'Second false positive review');
+        $this->assertDatabaseCount('market_review_decisions', 2);
+        $this->assertDatabaseCount('market_trade_blocks', 0);
+        $this->assertTrue($ledger->reconcile());
+
+        app(MarketReviewerRoles::class)->revoke($reviewer, 'Local review test revoke');
+        $this->expectExceptionMessage('Market reviewer role required.');
+        $reviews->dismiss($reviewer, (int) $case->id, 'Second false positive review');
     }
 }

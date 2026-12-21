@@ -1,0 +1,107 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class MarketReviewApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_only_a_current_reviewer_role_and_bearer_ability_can_dismiss_a_case_once(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $first = User::factory()->create();
+        $second = User::factory()->create();
+        $reviewer = User::factory()->create([
+            'email' => 'reviewer@example.com',
+            'password' => Hash::make('a-long-test-password'),
+        ]);
+        $caseId = DB::table('market_review_cases')->insertGetId([
+            'lower_user_id' => min($first->id, $second->id),
+            'higher_user_id' => max($first->id, $second->id),
+            'status' => 'open',
+            'last_fill_id' => 1,
+            'fill_count' => 3,
+            'volume' => 3,
+            'evidence_hash' => str_repeat('a', 64),
+            'reasons' => json_encode(['repeated-pair'], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $path = '/api/admin/market/review-cases';
+        $this->getJson($path)->assertUnauthorized();
+        $this->postJson($path.'/'.$caseId.'/dismiss', ['reason' => 'False positive review'])->assertUnauthorized();
+
+        $gameOnly = $reviewer->createToken('game-only', ['game:read', 'game:play'])->plainTextToken;
+        $reviewOnly = $reviewer->createToken('review-only', ['market:review'])->plainTextToken;
+        Auth::forgetGuards();
+        $this->withToken($reviewOnly)->getJson($path)->assertForbidden();
+
+        $this->assertSame(0, Artisan::call('market:reviewer-role', [
+            'email' => 'REVIEWER@example.com', 'action' => 'grant', '--reason' => 'Local reviewer test grant',
+        ]));
+        $this->assertDatabaseHas('role_assignment_events', [
+            'user_id' => $reviewer->id, 'action' => 'granted',
+        ]);
+        Auth::forgetGuards();
+        $this->withToken($gameOnly)->getJson($path)->assertForbidden();
+
+        $token = $this->postJson('/api/auth/login', [
+            'email' => 'reviewer@example.com', 'password' => 'a-long-test-password',
+        ])->assertOk()->json('token');
+        $this->assertContains('market:review', $reviewer->tokens()->latest('id')->firstOrFail()->abilities);
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path)->assertOk()
+            ->assertJsonCount(1, 'cases')
+            ->assertJsonPath('cases.0.id', $caseId)
+            ->assertJsonPath('cases.0.reasons.0', 'repeated-pair');
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path.'?owner=1')->assertUnprocessable();
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson($path.'/'.$caseId.'/dismiss', [
+            'reason' => 'short',
+        ])->assertUnprocessable();
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson($path.'/'.$caseId.'/dismiss', [
+            'reason' => 'False positive review', 'block' => true,
+        ])->assertUnprocessable();
+
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson($path.'/'.$caseId.'/dismiss', [
+            'reason' => 'False positive review',
+        ])->assertOk()->assertJsonPath('status', 'dismissed');
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson($path.'/'.$caseId.'/dismiss', [
+            'reason' => 'False positive review',
+        ])->assertOk();
+        $this->assertDatabaseCount('market_review_decisions', 1);
+        $this->assertDatabaseHas('market_review_decisions', [
+            'case_id' => $caseId, 'actor_user_id' => $reviewer->id,
+            'action' => 'dismissed', 'reason' => 'False positive review',
+        ]);
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson($path.'/'.$caseId.'/dismiss', [
+            'reason' => 'Different decision reason',
+        ])->assertStatus(409);
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path)->assertOk()->assertJsonPath('cases', []);
+        $this->assertDatabaseCount('market_trade_blocks', 0);
+
+        $this->assertSame(0, Artisan::call('market:reviewer-role', [
+            'email' => 'reviewer@example.com', 'action' => 'revoke', '--reason' => 'Local reviewer test revoke',
+        ]));
+        $this->assertDatabaseHas('role_assignment_events', [
+            'user_id' => $reviewer->id, 'action' => 'revoked',
+        ]);
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson($path)->assertForbidden();
+    }
+}

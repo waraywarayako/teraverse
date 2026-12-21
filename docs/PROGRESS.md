@@ -1,5 +1,23 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, narrow market reviewer decisions
+
+Branch: `main`; starting verified commit: `81540d1daf31729f8244500a6385d2a475529923` (`Record market review verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added a narrow `market_reviewer` DB role, local/testing-only role grant/revoke command with reason events, and a `market:review` ability on new reviewer login tokens. `GET /api/admin/market/review-cases` and reasoned `POST /api/admin/market/review-cases/{case}/dismiss` require both a real scoped Sanctum bearer token and current reviewer role. Dismissals record actor/reason/evidence hash once; exact replay is idempotent, and a new fill reopens a dismissed case for review. The dismissal transaction locks the reviewer user row and checks the current role, so concurrent revocation is serialized with the decision. Role revocation blocks existing review tokens immediately. No account was granted the role on local data. There is no block approval, appeal, payment or withdrawal action.
+
+Files changed: `server/database/migrations/2026_12_21_060000_create_market_reviewer_roles.php`, `server/app/Economy/{MarketReviewerRoles,MarketReviewService}.php`, `server/app/Http/Controllers/{AuthController,MarketReviewController}.php`, `server/routes/{api,console}.php`, `server/tests/Feature/{MarketReviewApiTest,MarketReviewServiceTest,MySqlMarketConcurrencyTest}.php`, `CHANGELOG.md`, `README.md`, `server/README.md`, and shared `docs/` API, architecture, database, decisions, rules, security, testing and handoff files. No dependency or player order route was added.
+
+Verification on this machine:
+
+- `cd server; php artisan test --compact` on default SQLite — 52 total, 44 passed, 8 MySQL-only skipped, 471 assertions, 0 failed.
+- Guarded isolated `terraverse_codex_test` MySQL focused reviewer API, review service and six-migration legacy backfill test — 3 passed, 64 assertions. Full MySQL suite before final role-lock fix — 52 passed, 549 assertions, 0 failed. Focused reviewer API/service after the fix — 2 passed, 62 assertions on MySQL and 2 passed, 62 assertions on SQLite.
+- `cd server; php vendor/bin/pint --test --format agent` — passed after applying formatter to three files. The initial focused test found a global PHP import warning; after fixing it, the auth flow's sixth mutation request hit the production throttle. The test now disables throttle middleware only within that authorization/decision test; no production rate limit changed. The focused reviewer API test passed with 27 assertions.
+- `php artisan route:list --path=api --except-vendor` — 14 routes, including the two reviewer routes and no player order or block mutation route. Local unauthenticated `GET /api/admin/market/review-cases` returned 401 and `/up` returned 200.
+- Local `php artisan config:show database.default` returned SQLite; `php artisan migrate:status` showed only the reviewer-role migration pending; `php artisan migrate --force` applied it without assigning a user role.
+
+Next action: add fill-level reviewer evidence, maker-checker block proposals/approval, appeals and authenticated production role management before enforcement. Then continue hidden-account/ring detection, lock stress, offline economy, and Milestone C. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, persisted wheat review evidence
 
 Branch: `main`; last verified feature commit: `1f67997597e72cbaa95b9fa01ee2ccf1cd74ccc2` (`Persist wheat market review evidence`), based on `02ae3bc6268c6ce931eca65db75fb503c0728734`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.

@@ -1,12 +1,15 @@
 <?php
 
+use App\Economy\MarketReviewerRoles;
 use App\Economy\MarketReviewService;
 use App\Economy\WheatMarketMonitor;
 use App\Economy\WheatMarketRules;
 use App\Economy\WheatProductionService;
+use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -71,3 +74,37 @@ Artisan::command('market:review-cases {--limit=20}', function () {
 
     return 0;
 })->purpose('List open market review cases in the local operator console');
+
+Artisan::command('market:reviewer-role {email} {action} {--reason=}', function () {
+    if (! in_array(app()->environment(), ['local', 'testing'], true)) {
+        $this->error('Market reviewer role changes are limited to local development.');
+
+        return 1;
+    }
+    $email = Str::lower(trim($this->argument('email')));
+    $action = $this->argument('action');
+    $reason = $this->option('reason');
+    if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255
+        || ! in_array($action, ['grant', 'revoke'], true) || ! is_string($reason)) {
+        $this->error('Provide an existing email, grant|revoke and --reason with 8–120 plain characters.');
+
+        return 1;
+    }
+    $user = User::where('email', $email)->first();
+    if ($user === null) {
+        $this->error('Market reviewer user was not found.');
+
+        return 1;
+    }
+    try {
+        $roles = app(MarketReviewerRoles::class);
+        $changed = $action === 'grant' ? $roles->grant($user, $reason) : $roles->revoke($user, $reason);
+    } catch (RuntimeException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+    $this->line(json_encode(['userId' => $user->id, 'action' => $action, 'changed' => $changed], JSON_THROW_ON_ERROR));
+
+    return 0;
+})->purpose('Grant or revoke the local-only market reviewer role with an audit event');
