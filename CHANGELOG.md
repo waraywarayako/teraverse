@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — finite wheat supply and MySQL concurrency
+
+- Added an authenticated, rate-limited NPC wheat depot with 10,000 seeded units, fixed visible price, atomic TG/inventory settlement and idempotent receipts.
+- Added real multi-process MySQL tests for competing buyers and simultaneous market/depot request replay; retained the SQLite suite for portable default testing.
+- Kept the player order API closed and reward eligibility at zero.
+
 ## Unreleased — internal market settlement slice
 
 - Added wheat inventory, buy/sell orders, reservation accounting and persisted fills to the Laravel API database.

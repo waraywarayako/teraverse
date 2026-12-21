@@ -42,7 +42,7 @@ class AuthController extends Controller
 
                 return [
                     'user' => $user,
-                    'token' => $user->createToken('terraverse-client', ['game:read'], now()->addDays(30))->plainTextToken,
+                    'token' => $user->createToken('terraverse-client', ['game:read', 'game:play'], now()->addDays(30))->plainTextToken,
                 ];
             });
         } catch (OverflowException) {
@@ -73,7 +73,7 @@ class AuthController extends Controller
 
         return response()->json([
             'user' => $this->publicUser($user),
-            'token' => $user->createToken('terraverse-client', ['game:read'], now()->addDays(30))->plainTextToken,
+            'token' => $user->createToken('terraverse-client', ['game:read', 'game:play'], now()->addDays(30))->plainTextToken,
         ]);
     }
 

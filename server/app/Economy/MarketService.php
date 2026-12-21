@@ -3,6 +3,7 @@
 namespace App\Economy;
 
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -17,46 +18,66 @@ class MarketService
             throw new RuntimeException('Invalid market order.');
         }
 
-        return DB::transaction(function () use ($user, $side, $productCode, $unitPriceTG, $quantity, $requestKey): object {
-            $product = DB::table('market_products')->where('code', $productCode)->first();
-            if ($product === null) {
-                throw new RuntimeException('Unknown market product.');
-            }
-
-            $existing = DB::table('market_orders')->where('owner_user_id', $user->id)
-                ->where('request_key', $requestKey)->first();
-            if ($existing !== null) {
-                if ($existing->side !== $side || (int) $existing->product_id !== (int) $product->id
-                    || (int) $existing->unit_price_tg !== $unitPriceTG || (int) $existing->quantity !== $quantity) {
-                    throw new RuntimeException('Order request key was reused with different terms.');
+        try {
+            return DB::transaction(function () use ($user, $side, $productCode, $unitPriceTG, $quantity, $requestKey): object {
+                $product = DB::table('market_products')->where('code', $productCode)->first();
+                if ($product === null) {
+                    throw new RuntimeException('Unknown market product.');
                 }
 
+                $existing = $this->replayedOrder($user, $side, $productCode, $unitPriceTG, $quantity, $requestKey);
+                if ($existing !== null) {
+                    return $existing;
+                }
+
+                $orderId = DB::table('market_orders')->insertGetId([
+                    'owner_user_id' => $user->id,
+                    'product_id' => $product->id,
+                    'side' => $side,
+                    'unit_price_tg' => $unitPriceTG,
+                    'quantity' => $quantity,
+                    'remaining_quantity' => $quantity,
+                    'status' => 'open',
+                    'request_key' => $requestKey,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                if ($side === 'buy') {
+                    $this->reserveBuyerTG($user, $orderId, $unitPriceTG * $quantity);
+                } else {
+                    $this->reserveSellerInventory($user, (int) $product->id, $quantity);
+                }
+
+                $this->matchOrder($orderId);
+
+                return DB::table('market_orders')->where('id', $orderId)->first();
+            }, attempts: 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            $existing = $this->replayedOrder($user, $side, $productCode, $unitPriceTG, $quantity, $requestKey);
+            if ($existing !== null) {
                 return $existing;
             }
 
-            $orderId = DB::table('market_orders')->insertGetId([
-                'owner_user_id' => $user->id,
-                'product_id' => $product->id,
-                'side' => $side,
-                'unit_price_tg' => $unitPriceTG,
-                'quantity' => $quantity,
-                'remaining_quantity' => $quantity,
-                'status' => 'open',
-                'request_key' => $requestKey,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            throw $exception;
+        }
+    }
 
-            if ($side === 'buy') {
-                $this->reserveBuyerTG($user, $orderId, $unitPriceTG * $quantity);
-            } else {
-                $this->reserveSellerInventory($user, (int) $product->id, $quantity);
-            }
+    private function replayedOrder(User $user, string $side, string $productCode, int $unitPriceTG, int $quantity, string $requestKey): ?object
+    {
+        $existing = DB::table('market_orders as market_order')
+            ->join('market_products as product', 'product.id', '=', 'market_order.product_id')
+            ->where('market_order.owner_user_id', $user->id)->where('market_order.request_key', $requestKey)
+            ->first(['market_order.*', 'product.code as product_code']);
+        if ($existing !== null && ($existing->side !== $side || $existing->product_code !== $productCode
+            || (int) $existing->unit_price_tg !== $unitPriceTG || (int) $existing->quantity !== $quantity)) {
+            throw new RuntimeException('Order request key was reused with different terms.');
+        }
+        if ($existing !== null) {
+            unset($existing->product_code);
+        }
 
-            $this->matchOrder($orderId);
-
-            return DB::table('market_orders')->where('id', $orderId)->first();
-        }, attempts: 3);
+        return $existing;
     }
 
     public function cancel(User $user, int $orderId): bool

@@ -16,7 +16,7 @@ Open `http://127.0.0.1:4173`. The server binds only to loopback. To change the p
 
 ## Laravel API foundation
 
-The `server/` app is separate from the aggregate sandbox. It provides account registration/login, bearer-token profile access, logout, capped starter TG issuance, and an authenticated wallet statement. Registration credits 100,000 test TG through a zero-sum ledger. A tested internal market service now matches wheat orders using reserved stock/TG and atomic settlement; there is no player order API or production flow yet. For a fresh clone:
+The `server/` app is separate from the aggregate sandbox. It provides account registration/login, bearer-token profile access, logout, capped starter TG issuance, an authenticated wallet statement and a finite NPC wheat depot. Registration credits 100,000 test TG through a zero-sum ledger. An authenticated player can buy wheat from the depot with starter TG; stock and TG move atomically and replay is idempotent. A tested internal market service matches wheat orders using reserved stock/TG. Player-to-player order routes and production jobs are still pending. For a fresh clone:
 
 ```powershell
 npm ci
@@ -30,7 +30,7 @@ php artisan test --compact
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-`setup:server` creates a local ignored `.env` and SQLite database if absent, generates an app key if needed, then runs migrations. It refuses non-local or non-SQLite settings. API routes are under `/api/auth` and `/api/wallet/statement`; see [API](docs/API.md). The Laravel server is still a foundation slice, not a production deployment.
+`setup:server` creates a local ignored `.env` and SQLite database if absent, generates an app key if needed, then runs migrations. It refuses non-local or non-SQLite settings. API routes are under `/api/auth`, `/api/wallet/statement` and `/api/supply/wheat`; see [API](docs/API.md). The Laravel server is still a foundation slice, not a production deployment.
 
 The CLI can produce reproducible JSON or CSV:
 

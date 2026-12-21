@@ -31,7 +31,7 @@ class AuthApiTest extends TestCase
 
         $user = User::where('email', 'player@example.com')->firstOrFail();
         $this->assertTrue(Hash::check('a-long-test-password', $user->password));
-        $this->assertSame(['game:read'], $user->tokens()->firstOrFail()->abilities);
+        $this->assertSame(['game:read', 'game:play'], $user->tokens()->firstOrFail()->abilities);
         $this->assertNotNull($user->tokens()->firstOrFail()->expires_at);
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:issuer', 'balance_tg' => -100_000]);
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'player:'.$user->id.':starter', 'balance_tg' => 100_000]);

@@ -1,5 +1,27 @@
 # PROGRESS
 
+## 2026-12-20 UTC — Codex, MySQL concurrency and finite NPC wheat supply
+
+Branch: `main`; verified starting commit and remote head: `ab89a5697c23e250d892db3ba3813277d375bb5d`. The owner authorized continued work and a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). After the code commit, record its hash here and verify the final remote head with Git.
+
+Milestone A and B remain **in progress**. Confirmed local WAMP MySQL 8.4.7 is running and PHP has `pdo_mysql`. Created a new isolated `terraverse_codex_test` database after confirming no TerraVerse database existed; no existing database was reused. Added real multi-process MySQL tests for two buyers competing for one wheat unit, simultaneous replay of one market order, and simultaneous replay of one NPC wheat purchase. The tests require that exact database name and reset only its schema before/after each concurrency case. A first full MySQL run exposed cross-test state from a previously open order/purchase; that test-isolation issue was corrected and the full suite then passed. `MarketService` now returns the original order after a concurrent unique-key race.
+
+Added a finite NPC wheat depot as a server-controlled inventory source: 10,000 initial units at a visible fixed 10 TG/unit, with `GET /api/supply/wheat` and authenticated `POST /api/supply/wheat/purchase`. Purchases require `game:play`, are throttled, capped at 1,000 units/request, idempotent by player key, and atomically move stock, starter TG and player inventory. The destination system account preserves starter origin and eligible TG stays zero. Player market order routes, production jobs, real payments and withdrawals remain absent.
+
+Files changed: `server/app/Economy/{MarketService,NpcSupplyService}.php`, `server/app/Http/Controllers/{AuthController,SupplyController}.php`, `server/routes/api.php`, `server/database/migrations/2026_12_20_130000_create_npc_wheat_supply.php`, `server/tests/{Feature/MySqlMarketConcurrencyTest.php,Feature/NpcSupplyApiTest.php,Support/MarketWorker.php}`, `server/tests/Feature/AuthApiTest.php`, `README.md`, `server/README.md`, `CHANGELOG.md`, and shared architecture/rules/database/API/security/testing/deployment/treasury/handoff docs. No secrets or real finance integrations were added.
+
+Verification on this machine:
+
+- WAMP `mysqladmin --protocol=tcp --host=127.0.0.1 --port=3306 --user=root ping` — `mysqld is alive`; MySQL version command reported 8.4.7. The restricted shell could not reach port 3306, so MySQL commands ran in the elevated local test context.
+- MySQL environment pointing only to `terraverse_codex_test`: `cd server; php artisan test --compact` — 24 passed, 212 assertions, 0 failed, including three multi-process concurrency tests. The isolated suite was also repeated during race investigation.
+- Default SQLite: `cd server; php artisan test --compact` — 24 total, 21 passed, 3 MySQL-only skipped, 182 assertions, 0 failed.
+- `cd server; php vendor/bin/pint --test --format agent` — passed.
+- `npm run typecheck` — passed with no diagnostics; `npm test` — 13 passed, 0 failed.
+- `npm run setup:server` — applied `2026_12_20_130000_create_npc_wheat_supply` to ignored local SQLite; `cd server; php artisan migrate:status` showed batch 4 `Ran`.
+- `cd server; php artisan route:list --path=api --except-vendor` — seven expected auth/wallet/supply routes; no player order route.
+
+Next action: add a real worker/production job that creates wheat under server time and resource limits, then test restart recovery and related-account/circular trade controls before exposing player order routes. Verify Redis when queue work begins. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-20 UTC — Codex, internal market settlement slice
 
 Branch: `main`; last verified code commit: `68ae40b` (`Add atomic internal market settlement`), based on prior remote head `94c16e34f171bf8bd64ca9f6e9c1c62aeaaa24e3`. The owner authorized continued work and a normal push to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check `git log -1`, `git status --short --branch` and `git ls-remote origin refs/heads/main` for the final documentation commit and remote state.

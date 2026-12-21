@@ -2,8 +2,8 @@
 
 ## Highest priority — continue Milestone A and B from the verified starter ledger
 
-1. Verify the new internal market order/settlement flow on MySQL, including concurrent duplicate requests, two buyers competing for stock, rollback, restart recovery and lock-order behavior. Add related-account/circular-trade protections and an inventory source tied to production or finite NPC supply. Only then expose authenticated, rate-limited player order/cancel/read routes. Current SQLite feature tests cover sequential transactions, replay, self-trade, partial fills and reservations; the market has no HTTP route.
-2. Verify MySQL and Redis locally. Extend the starter-only reservation accounts to other origin classes without converting ineligible TG into eligible funds. Add durable event audits, production/worker/inventory lifecycle, versioned rule approval and role authorization. Keep the working Node aggregate sandbox as a design reference until a tested migration exists. Add a first-party browser session/CSRF flow before any production-facing UI.
+1. Finish market readiness before player order routes: test process restart recovery and lock ordering under concurrent cancellation/fills, add related-account/circular-trade controls and a genuine production path for wheat. An authenticated finite NPC wheat depot now supplies stock, but player-to-player orders remain internal. Current MySQL tests cover two buyers competing for one unit and concurrent replay of market/depot requests; SQLite covers sequential rollback, self-trade and partial fills.
+2. Verify Redis locally and add worker/production/inventory lifecycle. Extend starter-only reservations to other origin classes without converting ineligible TG into eligible funds. Add durable event audits, versioned rule approval and role authorization. Keep the Node aggregate sandbox as a design reference until a tested migration exists. Add a first-party browser session/CSRF flow before any production-facing UI.
 
 ## Continue Milestone B after that foundation
 
@@ -13,6 +13,6 @@
 
 ## Repository handoff
 
-- `main` tracks `origin/main` at the owner-provided GitHub repository. Verify status and remote history before future pushes; keep work serial on this shared branch or use separate reviewed branches. No force push or deployment is authorized.
+- `main` tracks `origin/main` at the owner-provided GitHub repository. Verify status and remote history before future pushes; keep work serial on this shared branch or use separate reviewed branches. No force push or deployment is authorized. Local WAMP MySQL has an isolated `terraverse_codex_test` database for tests; never point tests at live data.
 
 Milestone C (playable world) remains unstarted. Real payments and withdrawals remain disabled pending explicit approval and documented review.

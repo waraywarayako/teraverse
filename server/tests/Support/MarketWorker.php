@@ -1,0 +1,38 @@
+<?php
+
+use App\Economy\MarketService;
+use App\Economy\NpcSupplyService;
+use App\Models\User;
+use Illuminate\Contracts\Console\Kernel;
+
+require dirname(__DIR__, 2).'/vendor/autoload.php';
+
+$app = require dirname(__DIR__, 2).'/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+
+[$script, $userId, $requestKey, $unitPriceTG, $quantity, $gatePath, $readyPath, $operation] = $argv;
+file_put_contents($readyPath, 'ready');
+$deadline = microtime(true) + 15;
+while (! file_exists($gatePath)) {
+    if (microtime(true) > $deadline) {
+        fwrite(STDERR, 'Market worker gate timed out.');
+        exit(2);
+    }
+    usleep(10_000);
+}
+
+try {
+    $user = User::findOrFail((int) $userId);
+    if ($operation === 'npc-purchase') {
+        $purchase = app(NpcSupplyService::class)->purchaseWheat($user, (int) $quantity, $requestKey);
+        echo json_encode(['id' => $purchase->id, 'status' => 'purchased']);
+    } else {
+        $order = app(MarketService::class)->place(
+            $user, 'buy', 'wheat', (int) $unitPriceTG, (int) $quantity, $requestKey
+        );
+        echo json_encode(['id' => $order->id, 'status' => $order->status]);
+    }
+} catch (Throwable $exception) {
+    fwrite(STDERR, $exception::class.': '.$exception->getMessage());
+    exit(1);
+}

@@ -1,0 +1,180 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Economy\MarketService;
+use App\Economy\TerraGoldLedger;
+use App\Models\User;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\Process\Process;
+use Tests\TestCase;
+
+class MySqlMarketConcurrencyTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (! $this->usesIsolatedMySql()) {
+            $this->markTestSkipped('Requires the isolated terraverse_codex_test MySQL database.');
+        }
+        Artisan::call('migrate:fresh', ['--force' => true]);
+    }
+
+    protected function tearDown(): void
+    {
+        try {
+            if (app()->bound('config') && $this->usesIsolatedMySql()) {
+                Artisan::call('migrate:fresh', ['--force' => true]);
+            }
+        } finally {
+            parent::tearDown();
+        }
+    }
+
+    private function usesIsolatedMySql(): bool
+    {
+        if (config('database.default') !== 'mysql') {
+            return false;
+        }
+        $connection = config('database.connections.mysql');
+        if ($connection['database'] !== 'terraverse_codex_test'
+            || ! in_array($connection['host'], ['127.0.0.1', 'localhost'], true)
+            || ! empty($connection['url']) || ! empty($connection['unix_socket'])) {
+            return false;
+        }
+
+        return DB::connection('mysql')->selectOne('SELECT DATABASE() AS name')->name === 'terraverse_codex_test';
+    }
+
+    public function test_two_buyers_competing_for_one_reserved_unit_settle_once(): void
+    {
+        [$seller, $firstBuyer, $secondBuyer] = $this->playersWithOneWheat();
+        $sell = app(MarketService::class)->place($seller, 'sell', 'wheat', 10, 1, 'concurrent-sell-'.bin2hex(random_bytes(4)));
+        $orders = $this->runConcurrentBuys([
+            [$firstBuyer, 'compete-'.bin2hex(random_bytes(4)), 10, 1],
+            [$secondBuyer, 'compete-'.bin2hex(random_bytes(4)), 10, 1],
+        ]);
+
+        $this->assertCount(2, $orders);
+        $this->assertCount(1, array_filter($orders, fn (array $order): bool => $order['status'] === 'filled'));
+        $this->assertCount(1, array_filter($orders, fn (array $order): bool => $order['status'] === 'open'));
+        $this->assertSame(1, DB::table('market_fills')->where('sell_order_id', $sell->id)->count());
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $seller->id, 'quantity' => 0, 'reserved_quantity' => 0,
+        ]);
+        $buyerStock = DB::table('player_inventory')->whereIn('owner_user_id', [$firstBuyer->id, $secondBuyer->id])->sum('quantity');
+        $this->assertSame(1, (int) $buyerStock);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_concurrent_replay_uses_one_order_and_one_tg_reservation(): void
+    {
+        $buyer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($buyer);
+        $key = 'same-key-'.bin2hex(random_bytes(4));
+        $orders = $this->runConcurrentBuys([
+            [$buyer, $key, 20, 2],
+            [$buyer, $key, 20, 2],
+        ]);
+
+        $this->assertSame($orders[0]['id'], $orders[1]['id']);
+        $this->assertSame(1, DB::table('market_orders')->where('owner_user_id', $buyer->id)
+            ->where('request_key', $key)->count());
+        $this->assertSame(99_960, app(TerraGoldLedger::class)->starterBalance($buyer));
+        $this->assertSame(40, app(TerraGoldLedger::class)->reservedStarterBalance($buyer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_concurrent_npc_purchase_replay_moves_stock_and_tg_once(): void
+    {
+        $buyer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($buyer);
+        $beforeStock = (int) DB::table('npc_supplies')->value('available_quantity');
+        $key = 'npc-replay-'.bin2hex(random_bytes(4));
+        $purchases = $this->runConcurrentBuys([
+            [$buyer, $key, 0, 1],
+            [$buyer, $key, 0, 1],
+        ], 'npc-purchase');
+
+        $this->assertSame($purchases[0]['id'], $purchases[1]['id']);
+        $this->assertSame(1, DB::table('npc_supply_purchases')->where('buyer_user_id', $buyer->id)
+            ->where('request_key', $key)->count());
+        $this->assertSame($beforeStock - 1, (int) DB::table('npc_supplies')->value('available_quantity'));
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $buyer->id, 'quantity' => 1]);
+        $this->assertSame(99_990, app(TerraGoldLedger::class)->starterBalance($buyer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    /** @return array{User, User, User} */
+    private function playersWithOneWheat(): array
+    {
+        $seller = User::factory()->create();
+        $firstBuyer = User::factory()->create();
+        $secondBuyer = User::factory()->create();
+        $ledger = app(TerraGoldLedger::class);
+        foreach ([$seller, $firstBuyer, $secondBuyer] as $user) {
+            $ledger->issueStarter($user);
+        }
+        DB::table('player_inventory')->insert([
+            'owner_user_id' => $seller->id,
+            'product_id' => DB::table('market_products')->where('code', 'wheat')->value('id'),
+            'quantity' => 1,
+            'reserved_quantity' => 0,
+        ]);
+
+        return [$seller, $firstBuyer, $secondBuyer];
+    }
+
+    /** @param list<array{User, string, int, int}> $requests
+     * @return list<array{id: int, status: string}>
+     */
+    private function runConcurrentBuys(array $requests, string $operation = 'market-buy'): array
+    {
+        $base = sys_get_temp_dir().DIRECTORY_SEPARATOR.'terraverse-market-'.bin2hex(random_bytes(8));
+        $gate = $base.'-go';
+        $readyPaths = [$base.'-ready-1', $base.'-ready-2'];
+        $processes = [];
+
+        try {
+            foreach ($requests as $index => [$user, $key, $price, $quantity]) {
+                $process = new Process([
+                    PHP_BINARY, base_path('tests/Support/MarketWorker.php'),
+                    (string) $user->id, $key, (string) $price, (string) $quantity,
+                    $gate, $readyPaths[$index], $operation,
+                ], base_path());
+                $process->setTimeout(30);
+                $process->start();
+                $processes[] = $process;
+            }
+
+            $deadline = microtime(true) + 15;
+            while ((! file_exists($readyPaths[0]) || ! file_exists($readyPaths[1])) && microtime(true) < $deadline) {
+                usleep(10_000);
+            }
+            $this->assertFileExists($readyPaths[0]);
+            $this->assertFileExists($readyPaths[1]);
+            file_put_contents($gate, 'go');
+
+            $orders = [];
+            foreach ($processes as $process) {
+                $process->wait();
+                $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+                $orders[] = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+            }
+
+            return $orders;
+        } finally {
+            foreach ($processes as $process) {
+                if ($process->isRunning()) {
+                    $process->stop();
+                }
+            }
+            foreach ([$gate, ...$readyPaths] as $path) {
+                if (file_exists($path)) {
+                    unlink($path);
+                }
+            }
+        }
+    }
+}
