@@ -1,5 +1,21 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, read-only three-account wheat cycle report
+
+Branch: `main`; feature commit: `70ce5b2` (`Report candidate circular wheat trades`), based on verified remote commit `3f6c13fb3cf514d3152774c18667f4a3e80e7054` (`Document governed market role administration`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final documentation commit, remote head and clean tree before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added operator-only `market:monitor-wheat-rings --days=7 --limit=20`, a read-only report of directed three-account wheat cycles derived from settled fills. Each seller-to-buyer edge needs at least two fills in the bounded UTC window; the smallest seller ID canonicalizes rotations of a directed cycle. A real A-to-B-to-C-to-A test has no pair monitor signal at that threshold but produces one ring candidate. The command stores no case, makes no automated accusation or sanction, and changes no trade, TG, inventory, payment or withdrawal state. It does not identify hidden related accounts. No playable client or app wrapper was added. The delivery order remains server-backed browser game first, desktop/mobile wrappers later.
+
+Files changed: `server/app/Economy/WheatMarketMonitor.php`, `server/routes/console.php`, `server/tests/Feature/MarketMonitorCommandTest.php`, `CLAUDE.md`, `CHANGELOG.md`, `server/README.md`, and shared architecture, decisions, game rules, security, testing and handoff docs. No schema, dependency, player order route or finance change was added.
+
+Verification on this machine:
+
+- Focused SQLite `cd server; php artisan test --compact --filter="MarketMonitorCommandTest"` — 2 passed, 29 assertions before the additional pair-monitor assertion. Full SQLite `cd server; php artisan test --compact` after that assertion — 63 total, 55 passed, 8 MySQL-only skipped, 695 assertions, 0 failed.
+- Guarded isolated MySQL `terraverse_codex_test` focused ring tests — 2 passed, 31 assertions. Full guarded MySQL `cd server; php artisan test --compact` with isolated connection variables — 63 passed, 773 assertions, 0 failed.
+- `cd server; php vendor/bin/pint --test --format agent` — passed. `git diff --check` passed; pre-push `origin/main` matched the starting commit.
+
+Next action: benchmark ring query cost and false positives at target market volume, design evidence persistence and reviewed scheduling before any account action. Continue hidden-account detection, wheat-specific calibration, production administrator bootstrap, governed enforcement/release, offline economy and then Milestone C. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, two-administrator market role requests
 
 Branch: `main`; feature commit: `2827186` (`Add two-administrator market role requests`), based on verified remote commit `0a45e35e6b219cd6a9ff83ab73b1c4017a92f1e8` (`Document proposal approver scope and verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final documentation commit, remote head and clean tree before continuing.

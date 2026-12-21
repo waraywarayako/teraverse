@@ -2,6 +2,7 @@
 
 ## Owner test available now
 
+- Delivery order: finish the server-backed browser game first. Desktop/mobile packaging follows the playable web vertical slice; the current Node dashboard is an aggregate economy sandbox, not that game.
 - Open the local [Economic Simulation Sandbox](http://127.0.0.1:4173/) while the Node process is running. Select 100 simulated players, one month and `Baseline`, then click `Run and compare`. Try `Demand spike` with the same seed and inspect baseline deltas; use the JSON/CSV export buttons. This is the aggregate economy tool, not a playable 2D game.
 - The local Laravel API health URL is `http://127.0.0.1:8000/up`; authenticated production/wallet testing currently needs an API client and test account. A live unauthenticated request to `/api/production/state` returned 401 after the guest redirect fix. Build a safe first-party test flow only after browser session/CSRF design.
 
@@ -13,6 +14,8 @@ The latest full isolated MySQL suite passed after two-admin role requests, admin
 
    The repeatable `npm run calibrate:market` proxy check found 1,008 agriculture observations at 5–49 TG, all within the current wheat band; this does not approve the band. The operator monitor reports the highest-volume 20 signals; an hourly scheduled scan can persist all flagged pairs as cases while a scheduler runs. Reasoned dismissal, fill drill-down, two-distinct-reviewer proposal decisions with a separate approver permission, account-scoped notices and independent appeal verdicts with a separate decision role are implemented. Approval does not block trades. Bootstrap and operate the two-admin role API under a reviewed procedure, then add notice delivery and governed enforcement/release before any account action; benchmark the scan and drill-down at target volume.
    Production bootstrap remains unimplemented: define how two trusted administrators are identity-verified and provisioned, how their access is recovered or revoked, and how role/audit events are reviewed before enabling live role changes. The local-only console command is for development, not that bootstrap.
+
+   The new `market:monitor-wheat-rings --days=7 --limit=20` command reports read-only three-account cycle candidates with two settled fills per edge. Benchmark the SQL at target volume, measure legitimate supply-chain false positives and decide how to store/review evidence before adding any scheduled scan or account action. Hidden related accounts remain undetected.
 
 2. Verify Redis locally, operate and monitor a persistent Laravel schedule runner, and add offline reports, land/lease/equipment and production inputs/capacity. The registered minute-based command now settles due wheat jobs and defers full-stock jobs for five minutes, but no scheduler process or Redis queue is deployed. Extend starter-only reservations to other origin classes without converting ineligible TG into eligible funds. Add durable event audits, versioned rule approval and role authorization. Keep the Node aggregate sandbox as a design reference until a tested migration exists. Add a first-party browser session/CSRF flow before any production-facing UI.
 

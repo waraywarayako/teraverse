@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — circular wheat trade candidates
+
+- Added an operator-only, read-only report for three-account settled wheat trade cycles with at least two fills on each directed edge.
+- The report is bounded and changes no case, block, order, TG or inventory state. It is a candidate for human review, not proof of collusion.
+
 ## Unreleased — governed market role requests
 
 - Added a bearer-token-and-role-gated API for two distinct administrators to propose and decide reviewer, proposal-approver and appeal-decider role changes.
