@@ -64,6 +64,9 @@ class MarketBlockProposals
 
         return DB::transaction(function () use ($actor, $proposalId, $decision, $reason): object {
             $this->requireReviewer($actor);
+            if (! $this->reviewers->has($actor, MarketReviewerRoles::PROPOSAL_APPROVER)) {
+                throw new RuntimeException('Market proposal approver role required.');
+            }
             $proposal = DB::table('market_block_proposals')->where('id', $proposalId)
                 ->lockForUpdate()->first();
             if ($proposal === null) {

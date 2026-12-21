@@ -60,7 +60,8 @@ class MarketBlockProposalController extends Controller
 
     public function decide(Request $request, int $proposal): JsonResponse
     {
-        if (! $this->authorized($request)) {
+        if (! $this->authorized($request, 'market:proposal-decide')
+            || ! $this->roles->has($request->user(), MarketReviewerRoles::PROPOSAL_APPROVER)) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
         if (array_diff(array_keys($request->all()), ['decision', 'reason']) !== []) {
@@ -81,19 +82,20 @@ class MarketBlockProposalController extends Controller
         return response()->json($this->proposals->present($decided));
     }
 
-    private function authorized(Request $request): bool
+    private function authorized(Request $request, string $ability = 'market:review'): bool
     {
         /** @var User $user */
         $user = $request->user();
 
         return $user->currentAccessToken() instanceof PersonalAccessToken
-            && $user->tokenCan('market:review') && $this->roles->has($user);
+            && $user->tokenCan($ability) && $this->roles->has($user);
     }
 
     private function decisionError(RuntimeException $exception): JsonResponse
     {
         return match ($exception->getMessage()) {
-            'Market reviewer role required.' => response()->json(['message' => 'Forbidden.'], 403),
+            'Market reviewer role required.',
+            'Market proposal approver role required.' => response()->json(['message' => 'Forbidden.'], 403),
             'Market review case not found.', 'Market block proposal not found.' => response()->json(['message' => 'Not found.'], 404),
             'Market review evidence is no longer open.',
             'Market review evidence snapshot is unavailable.',

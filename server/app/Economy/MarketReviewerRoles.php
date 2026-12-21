@@ -12,6 +12,8 @@ class MarketReviewerRoles
 
     public const APPEAL_DECIDER = 'market_appeal_decider';
 
+    public const PROPOSAL_APPROVER = 'market_proposal_approver';
+
     public function has(User $user, string $roleCode = self::REVIEWER): bool
     {
         $this->validateRoleCode($roleCode);
@@ -82,7 +84,7 @@ class MarketReviewerRoles
 
     private function validateRoleCode(string $roleCode): void
     {
-        if (! in_array($roleCode, [self::REVIEWER, self::APPEAL_DECIDER], true)) {
+        if (! in_array($roleCode, [self::REVIEWER, self::APPEAL_DECIDER, self::PROPOSAL_APPROVER], true)) {
             throw new RuntimeException('Unsupported market reviewer role.');
         }
     }

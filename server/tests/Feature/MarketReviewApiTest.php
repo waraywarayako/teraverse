@@ -15,6 +15,37 @@ class MarketReviewApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_local_proposal_approver_grant_is_audited_and_login_scopes_the_token(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'proposal-approver@example.com',
+            'password' => Hash::make('a-long-test-password'),
+        ]);
+        $this->assertSame(0, Artisan::call('market:reviewer-role', [
+            'email' => $user->email, 'action' => 'grant', '--role' => 'market_proposal_approver',
+            '--reason' => 'Local proposal approval grant',
+        ]));
+        $this->assertDatabaseHas('role_assignment_events', [
+            'user_id' => $user->id, 'role_code' => 'market_proposal_approver', 'action' => 'granted',
+        ]);
+        $this->postJson('/api/auth/login', [
+            'email' => $user->email, 'password' => 'a-long-test-password',
+        ])->assertOk();
+        $this->assertNotContains('market:proposal-decide', $user->tokens()->latest('id')->firstOrFail()->abilities);
+
+        $this->assertSame(0, Artisan::call('market:reviewer-role', [
+            'email' => $user->email, 'action' => 'grant', '--reason' => 'Local reviewer grant',
+        ]));
+        $this->postJson('/api/auth/login', [
+            'email' => $user->email, 'password' => 'a-long-test-password',
+        ])->assertOk();
+        $this->assertContains('market:proposal-decide', $user->tokens()->latest('id')->firstOrFail()->abilities);
+        $this->assertSame(0, Artisan::call('market:reviewer-role', [
+            'email' => $user->email, 'action' => 'revoke', '--role' => 'market_proposal_approver',
+            '--reason' => 'Local proposal approval revoke',
+        ]));
+    }
+
     public function test_local_appeal_decider_grant_is_audited_and_login_scopes_the_token(): void
     {
         $user = User::factory()->create([

@@ -87,7 +87,8 @@ Artisan::command('market:reviewer-role {email} {action} {--role=market_reviewer}
     $reason = $this->option('reason');
     if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255
         || ! in_array($action, ['grant', 'revoke'], true)
-        || ! in_array($roleCode, [MarketReviewerRoles::REVIEWER, MarketReviewerRoles::APPEAL_DECIDER], true)
+        || ! in_array($roleCode, [MarketReviewerRoles::REVIEWER, MarketReviewerRoles::APPEAL_DECIDER,
+            MarketReviewerRoles::PROPOSAL_APPROVER], true)
         || ! is_string($reason)) {
         $this->error('Provide an existing email, grant|revoke, a supported --role and --reason with 8–120 plain characters.');
 

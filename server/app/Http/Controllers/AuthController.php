@@ -84,6 +84,9 @@ class AuthController extends Controller
             if ($this->reviewerRoles->has($user, MarketReviewerRoles::APPEAL_DECIDER)) {
                 $abilities[] = 'market:appeal-decide';
             }
+            if ($this->reviewerRoles->has($user, MarketReviewerRoles::PROPOSAL_APPROVER)) {
+                $abilities[] = 'market:proposal-decide';
+            }
         }
 
         return response()->json([

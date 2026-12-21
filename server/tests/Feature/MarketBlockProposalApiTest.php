@@ -25,9 +25,11 @@ class MarketBlockProposalApiTest extends TestCase
         $checker = User::factory()->create();
         $roles = app(MarketReviewerRoles::class);
         $roles->grant($maker, 'Local maker test grant');
+        $roles->grant($maker, 'Local maker approver grant', MarketReviewerRoles::PROPOSAL_APPROVER);
         $roles->grant($checker, 'Local checker test grant');
-        $makerToken = $maker->createToken('maker', ['market:review'])->plainTextToken;
-        $checkerToken = $checker->createToken('checker', ['market:review'])->plainTextToken;
+        $makerToken = $maker->createToken('maker', ['market:review', 'market:proposal-decide'])->plainTextToken;
+        $checkerToken = $checker->createToken('checker', ['market:review', 'market:proposal-decide'])->plainTextToken;
+        $checkerReviewToken = $checker->createToken('checker-review', ['market:review'])->plainTextToken;
         $gameToken = $checker->createToken('game', ['game:read'])->plainTextToken;
         $path = '/api/admin/market/review-cases/'.$caseId.'/block-proposals';
         $this->postJson($path, ['evidenceHash' => $hash, 'reason' => 'Repeated pair requires review'])
@@ -73,6 +75,15 @@ class MarketBlockProposalApiTest extends TestCase
         Auth::forgetGuards();
         $this->withToken($checkerToken)->postJson($decisionPath, [
             'decision' => 'approved', 'reason' => 'Separate reviewer confirms',
+        ])->assertForbidden();
+        $roles->grant($checker, 'Local checker approver grant', MarketReviewerRoles::PROPOSAL_APPROVER);
+        Auth::forgetGuards();
+        $this->withToken($checkerReviewToken)->postJson($decisionPath, [
+            'decision' => 'approved', 'reason' => 'Separate reviewer confirms',
+        ])->assertForbidden();
+        Auth::forgetGuards();
+        $this->withToken($checkerToken)->postJson($decisionPath, [
+            'decision' => 'approved', 'reason' => 'Separate reviewer confirms',
         ])->assertOk()->assertJsonPath('status', 'approved')
             ->assertJsonPath('checkerUserId', $checker->id);
         Auth::forgetGuards();
@@ -96,6 +107,11 @@ class MarketBlockProposalApiTest extends TestCase
         $this->assertDatabaseCount('market_trade_blocks', 0);
         $this->assertDatabaseCount('market_review_decisions', 0);
 
+        $roles->revoke($checker, 'Local checker approver revoke', MarketReviewerRoles::PROPOSAL_APPROVER);
+        Auth::forgetGuards();
+        $this->withToken($checkerToken)->postJson($decisionPath, [
+            'decision' => 'approved', 'reason' => 'Separate reviewer confirms',
+        ])->assertForbidden();
         $roles->revoke($checker, 'Local checker test revoke');
         Auth::forgetGuards();
         $this->withToken($checkerToken)->getJson('/api/admin/market/block-proposals')->assertForbidden();
@@ -109,6 +125,7 @@ class MarketBlockProposalApiTest extends TestCase
         $roles = app(MarketReviewerRoles::class);
         $roles->grant($maker, 'Local maker test grant');
         $roles->grant($checker, 'Local checker test grant');
+        $roles->grant($checker, 'Local checker approver grant', MarketReviewerRoles::PROPOSAL_APPROVER);
         $proposals = app(MarketBlockProposals::class);
         $proposal = $proposals->propose($maker, $caseId, $hash, 'Repeated pair requires review');
         DB::table('market_review_cases')->where('id', $caseId)->update([
