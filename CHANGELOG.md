@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — player review notices and appeal intake
+
+- Added an account-scoped, pull-based notice feed for approved market review recommendations and one idempotent appeal per affected player.
+- Added a reviewer-only pending appeal queue. No appeal verdict, active trade block or wallet change is performed.
+
 ## Unreleased — two-reviewer market block proposals
 
 - Added evidence-bound market block proposals and approve/reject decisions from a different reviewer, with durable actor/reason records and idempotent replay.

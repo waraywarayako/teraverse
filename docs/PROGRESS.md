@@ -1,5 +1,23 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, player notice and appeal intake
+
+Branch: `main`; starting verified remote commit: `32bcf3606ae66532cdba458df3292e10a0eea0be` (`Record proposal retry verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added a pull-based `GET /api/market/review-notices` for approved review recommendations, visible only to either involved account with a real `game:read` bearer token. It returns a generic message, proposal ID/time and the caller's own appeal status, without counterpart IDs, evidence or reviewer reasons. `POST /api/market/review-notices/{proposal}/appeal` accepts one bounded Unicode explanation per affected account with a real `game:play` token; exact replay is idempotent, conflicting retry returns 409, and outsiders/non-approved proposals return 404. `GET /api/admin/market/review-appeals` lets current scoped reviewers inspect pending appeals. No verdict, notification delivery, active block, player order, wallet, payment or withdrawal action was added. No local user received a reviewer role.
+
+Files changed: `server/database/migrations/2026_12_21_080000_create_market_review_appeals.php`, `server/app/Economy/MarketReviewAppeals.php`, `server/app/Http/Controllers/MarketReviewAppealController.php`, `server/routes/api.php`, `server/tests/Feature/{MarketReviewAppealApiTest,MySqlMarketConcurrencyTest}.php`, `CHANGELOG.md`, root/server READMEs and shared docs API, architecture, database, decisions, game rules, security, testing and handoff files. No dependency change.
+
+Verification on this machine:
+
+- Initial focused `cd server; php artisan test --compact --filter="MarketReviewAppealApiTest|MarketBlockProposalApiTest"` on SQLite — 3 passed, 69 assertions. Full default SQLite `cd server; php artisan test --compact` — 55 total, 47 passed, 8 MySQL-only skipped, 569 assertions, 0 failed.
+- Guarded isolated MySQL `terraverse_codex_test` focused appeal/proposal/eight-migration legacy rollback — 4 passed, 72 assertions. Full guarded MySQL `cd server; php artisan test --compact` — 55 passed, 647 assertions, 0 failed.
+- After the final appeal replay and non-approved-notice guard, focused `MarketReviewAppealApiTest` — 1 passed, 35 assertions on SQLite and 1 passed, 35 assertions on isolated MySQL. `cd server; php vendor/bin/pint --test --format agent` — passed.
+- `composer show --direct` confirmed Laravel 13.48.0 and Sanctum 4.5.0. Local `php artisan config:show database.default` returned SQLite; `php artisan migrate:status` showed only the appeal migration pending; `php artisan migrate --force` applied it. The initial two-package `composer show` syntax failed, then the supported direct-dependencies command passed.
+- `php artisan route:list --path=api --except-vendor` — 21 routes, including the player notice/appeal and reviewer appeal queue; no player order or active block route. Local appeal migration is now batch 12.
+
+Next action: design appeal verdicts with independent reviewer rules and player-visible outcomes, then authenticated production role management and governed enforcement/release before any active trade block. Continue hidden-account/ring detection, market-scale stress, offline economy and Milestone C. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, two-reviewer block proposal records
 
 Branch: `main`; last verified feature commit: `9749137` (`Keep block proposal retries idempotent`), following `043b979` (`Record two-reviewer market block proposals`) and starting verified remote commit `4ddabd99a49b8d6a992237f08a06f3ad32e2bf2a` (`Record reviewer evidence verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.

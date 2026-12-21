@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MarketBlockProposalController;
 use App\Http\Controllers\MarketHistoryController;
+use App\Http\Controllers\MarketReviewAppealController;
 use App\Http\Controllers\MarketReviewController;
 use App\Http\Controllers\MarketRulesController;
 use App\Http\Controllers\ProductionController;
@@ -23,6 +24,12 @@ Route::prefix('auth')->group(function (): void {
 Route::get('/wallet/statement', [WalletController::class, 'statement'])->middleware('auth:sanctum');
 Route::get('/market/wheat/rules', [MarketRulesController::class, 'wheat'])->middleware('auth:sanctum');
 Route::get('/market/wheat/history', [MarketHistoryController::class, 'wheat'])
+    ->middleware(['auth:sanctum', 'throttle:30,1']);
+Route::get('/market/review-notices', [MarketReviewAppealController::class, 'notices'])
+    ->middleware(['auth:sanctum', 'throttle:30,1']);
+Route::post('/market/review-notices/{proposal}/appeal', [MarketReviewAppealController::class, 'appeal'])
+    ->whereNumber('proposal')->middleware(['auth:sanctum', 'throttle:5,1']);
+Route::get('/admin/market/review-appeals', [MarketReviewAppealController::class, 'index'])
     ->middleware(['auth:sanctum', 'throttle:30,1']);
 Route::get('/admin/market/review-cases', [MarketReviewController::class, 'index'])
     ->middleware(['auth:sanctum', 'throttle:30,1']);
