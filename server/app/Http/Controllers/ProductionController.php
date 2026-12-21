@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Economy\WheatProductionService;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\PersonalAccessToken;
+use RuntimeException;
+
+class ProductionController extends Controller
+{
+    public function __construct(private readonly WheatProductionService $production) {}
+
+    public function state(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (! $user->tokenCan('game:read')) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+
+        $workers = DB::table('production_workers')->where('owner_user_id', $user->id)
+            ->orderBy('starter_slot')->get(['id', 'starter_slot', 'state'])
+            ->map(fn (object $worker): array => [
+                'id' => (int) $worker->id,
+                'starterSlot' => (int) $worker->starter_slot,
+                'state' => $worker->state,
+            ])->all();
+        $jobs = DB::table('production_jobs')->where('owner_user_id', $user->id)
+            ->orderByDesc('id')->limit(20)->get()->map(fn (object $job): array => $this->publicJob($job))->all();
+        $wheatProductId = DB::table('market_products')->where('code', 'wheat')->value('id');
+        $inventory = DB::table('player_inventory')->where('owner_user_id', $user->id)
+            ->where('product_id', $wheatProductId)->first();
+
+        return response()->json([
+            'recipe' => $this->production->recipe(),
+            'workers' => $workers,
+            'jobs' => $jobs,
+            'wheatInventory' => [
+                'quantity' => (int) ($inventory->quantity ?? 0),
+                'reservedQuantity' => (int) ($inventory->reserved_quantity ?? 0),
+            ],
+        ]);
+    }
+
+    public function start(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (! $this->canPlay($user)) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+        if (array_diff(array_keys($request->all()), ['workerId', 'requestKey']) !== []) {
+            return response()->json(['message' => 'Unexpected request fields.'], 422);
+        }
+        $validated = $request->validate([
+            'workerId' => ['required', 'integer', 'min:1'],
+            'requestKey' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{8,80}$/'],
+        ]);
+
+        try {
+            $job = $this->production->start($user, $validated['workerId'], $validated['requestKey']);
+        } catch (RuntimeException $exception) {
+            return $this->knownFailure($exception);
+        }
+
+        return response()->json(['job' => $this->publicJob($job)]);
+    }
+
+    public function complete(Request $request, int $job): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (! $this->canPlay($user)) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+        if ($request->all() !== []) {
+            return response()->json(['message' => 'Unexpected request fields.'], 422);
+        }
+
+        try {
+            $completed = $this->production->complete($user, $job);
+        } catch (RuntimeException $exception) {
+            return $this->knownFailure($exception);
+        }
+
+        return response()->json(['job' => $this->publicJob($completed)]);
+    }
+
+    private function canPlay(User $user): bool
+    {
+        return $user->currentAccessToken() instanceof PersonalAccessToken && $user->tokenCan('game:play');
+    }
+
+    private function knownFailure(RuntimeException $exception): JsonResponse
+    {
+        if (in_array($exception->getMessage(), ['Worker not found for player.', 'Production job not found for player.'], true)) {
+            return response()->json(['message' => 'Not found.'], 404);
+        }
+        if (in_array($exception->getMessage(), [
+            'Worker is already busy.', 'Production job is not ready.',
+            'Insufficient Terra Gold balance.', 'Production request key was reused with different terms.',
+        ], true)) {
+            return response()->json(['message' => $exception->getMessage()], 409);
+        }
+
+        throw $exception;
+    }
+
+    /** @return array{id: int, workerId: int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, completedAt: ?string} */
+    private function publicJob(object $job): array
+    {
+        return [
+            'id' => (int) $job->id,
+            'workerId' => (int) $job->worker_id,
+            'recipeKey' => $job->recipe_key,
+            'status' => $job->status,
+            'costTG' => (int) $job->cost_tg,
+            'outputQuantity' => (int) $job->output_quantity,
+            'rulesVersion' => $job->rules_version,
+            'readyAt' => $job->ready_at,
+            'completedAt' => $job->completed_at,
+        ];
+    }
+}

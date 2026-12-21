@@ -1,0 +1,177 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Economy\MarketService;
+use App\Economy\TerraGoldLedger;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class WheatProductionApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_worker_completes_server_timed_wheat_job_once(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-20 10:00:00 UTC'));
+        $this->getJson('/api/production/state')->assertUnauthorized();
+        $token = $this->register('farmer@example.com');
+        Auth::forgetGuards();
+        $state = $this->withToken($token)->getJson('/api/production/state')->assertOk()
+            ->assertJsonPath('recipe.recipeKey', 'grow-wheat')
+            ->assertJsonPath('recipe.costTG', 50)
+            ->assertJsonPath('recipe.outputQuantity', 100)
+            ->assertJsonPath('recipe.durationMinutes', 10)
+            ->assertJsonPath('wheatInventory.quantity', 0);
+        $this->assertCount(2, $state->json('workers'));
+        $this->assertSame('idle', $state->json('workers.0.state'));
+        $workerId = $state->json('workers.0.id');
+
+        Auth::forgetGuards();
+        $started = $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'grow-wheat-001',
+        ])->assertOk()->assertJsonPath('job.status', 'pending')
+            ->assertJsonPath('job.outputQuantity', 100)
+            ->assertJsonPath('job.costTG', 50);
+        $jobId = $started->json('job.id');
+        $this->assertSame('2026-12-20 10:10:00', $started->json('job.readyAt'));
+        $farmer = User::where('email', 'farmer@example.com')->firstOrFail();
+        $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 50]);
+        $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'busy']);
+
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'second-job-001',
+        ])->assertStatus(409);
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs/'.$jobId.'/complete')->assertStatus(409);
+        $this->travel(10)->minutes();
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs/'.$jobId.'/complete')->assertOk()
+            ->assertJsonPath('job.status', 'completed');
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs/'.$jobId.'/complete')->assertOk()
+            ->assertJsonPath('job.status', 'completed');
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
+        $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'idle']);
+        $this->assertDatabaseCount('production_jobs', 1);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_replay_validation_and_cross_player_access(): void
+    {
+        $firstToken = $this->register('first@example.com');
+        $secondToken = $this->register('second@example.com');
+        $first = User::where('email', 'first@example.com')->firstOrFail();
+        $workerId = DB::table('production_workers')->where('owner_user_id', $first->id)->orderBy('id')->value('id');
+
+        Auth::forgetGuards();
+        $this->withToken($secondToken)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'foreign-worker',
+        ])->assertNotFound();
+        Auth::forgetGuards();
+        $this->withToken($firstToken)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'valid-job-001', 'outputQuantity' => 999999,
+        ])->assertUnprocessable();
+        Auth::forgetGuards();
+        $firstJob = $this->withToken($firstToken)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'valid-job-001',
+        ])->assertOk();
+        $jobId = $firstJob->json('job.id');
+        Auth::forgetGuards();
+        $this->withToken($firstToken)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'valid-job-001',
+        ])->assertOk()->assertJsonPath('job.id', $jobId);
+        $secondWorkerId = DB::table('production_workers')->where('owner_user_id', $first->id)->orderByDesc('id')->value('id');
+        Auth::forgetGuards();
+        $this->withToken($firstToken)->postJson('/api/production/jobs', [
+            'workerId' => $secondWorkerId, 'requestKey' => 'valid-job-001',
+        ])->assertStatus(409);
+        Auth::forgetGuards();
+        $this->withToken($secondToken)->postJson('/api/production/jobs/'.$jobId.'/complete')->assertNotFound();
+        $this->assertDatabaseCount('production_jobs', 1);
+        $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($first));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_insufficient_tg_rolls_back_job_and_worker_state(): void
+    {
+        config()->set('game.starter_tg', 20);
+        $token = $this->register('poor-farmer@example.com');
+        $user = User::where('email', 'poor-farmer@example.com')->firstOrFail();
+        $workerId = DB::table('production_workers')->where('owner_user_id', $user->id)->value('id');
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'poor-job-001',
+        ])->assertStatus(409)->assertJsonPath('message', 'Insufficient Terra Gold balance.');
+        $this->assertDatabaseCount('production_jobs', 0);
+        $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'idle']);
+        $this->assertSame(20, app(TerraGoldLedger::class)->starterBalance($user));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_produced_wheat_can_settle_through_internal_market(): void
+    {
+        $sellerToken = $this->register('seller@example.com');
+        $this->register('buyer@example.com');
+        $seller = User::where('email', 'seller@example.com')->firstOrFail();
+        $buyer = User::where('email', 'buyer@example.com')->firstOrFail();
+        $workerId = DB::table('production_workers')->where('owner_user_id', $seller->id)->value('id');
+        Auth::forgetGuards();
+        $jobId = $this->withToken($sellerToken)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'market-wheat-job',
+        ])->assertOk()->json('job.id');
+        $this->travel(10)->minutes();
+        Auth::forgetGuards();
+        $this->withToken($sellerToken)->postJson('/api/production/jobs/'.$jobId.'/complete')->assertOk();
+
+        $market = app(MarketService::class);
+        $sell = $market->place($seller, 'sell', 'wheat', 10, 20, 'produced-sell-1');
+        $buy = $market->place($buyer, 'buy', 'wheat', 10, 20, 'produced-buy-01');
+        $this->assertSame('filled', $buy->status);
+        $this->assertDatabaseHas('market_fills', [
+            'sell_order_id' => $sell->id, 'buy_order_id' => $buy->id, 'quantity' => 20,
+        ]);
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $seller->id, 'quantity' => 80, 'reserved_quantity' => 0,
+        ]);
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $buyer->id, 'quantity' => 20, 'reserved_quantity' => 0,
+        ]);
+        $this->assertSame(100_144, app(TerraGoldLedger::class)->starterBalance($seller));
+        $this->assertSame(99_800, app(TerraGoldLedger::class)->starterBalance($buyer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_read_only_token_and_session_cannot_start_jobs(): void
+    {
+        $this->register('reader@example.com');
+        $user = User::where('email', 'reader@example.com')->firstOrFail();
+        $workerId = DB::table('production_workers')->where('owner_user_id', $user->id)->value('id');
+        $readToken = $user->createToken('read-only', ['game:read'])->plainTextToken;
+        Auth::forgetGuards();
+        $this->withToken($readToken)->getJson('/api/production/state')->assertOk();
+        Auth::forgetGuards();
+        $this->withToken($readToken)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'reader-job-1',
+        ])->assertForbidden();
+        Auth::forgetGuards();
+        $this->actingAs($user)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'session-job-1',
+        ])->assertForbidden();
+        $this->assertDatabaseCount('production_jobs', 0);
+    }
+
+    private function register(string $email): string
+    {
+        return $this->postJson('/api/auth/register', [
+            'name' => 'Farmer', 'email' => $email,
+            'password' => 'a-long-test-password', 'password_confirmation' => 'a-long-test-password',
+        ])->assertCreated()->json('token');
+    }
+}

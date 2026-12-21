@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\SupplyController;
 use App\Http\Controllers\WalletController;
 use Illuminate\Support\Facades\Route;
@@ -19,3 +20,8 @@ Route::get('/wallet/statement', [WalletController::class, 'statement'])->middlew
 Route::get('/supply/wheat', [SupplyController::class, 'wheat'])->middleware('auth:sanctum');
 Route::post('/supply/wheat/purchase', [SupplyController::class, 'purchaseWheat'])
     ->middleware(['auth:sanctum', 'throttle:10,1']);
+Route::get('/production/state', [ProductionController::class, 'state'])->middleware('auth:sanctum');
+Route::post('/production/jobs', [ProductionController::class, 'start'])
+    ->middleware(['auth:sanctum', 'throttle:10,1']);
+Route::post('/production/jobs/{job}/complete', [ProductionController::class, 'complete'])
+    ->whereNumber('job')->middleware(['auth:sanctum', 'throttle:10,1']);

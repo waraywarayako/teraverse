@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — timed wheat production
+
+- Added two starter workers per account and server-timed wheat jobs with fixed test TG cost and one-time wheat output.
+- Added authenticated production state/start/complete routes, ownership and replay checks, and an end-to-end production-to-market backend test.
+- Verified a due job completes once when two newly booted PHP processes race on isolated MySQL.
+
 ## Unreleased — finite wheat supply and MySQL concurrency
 
 - Added an authenticated, rate-limited NPC wheat depot with 10,000 seeded units, fixed visible price, atomic TG/inventory settlement and idempotent receipts.

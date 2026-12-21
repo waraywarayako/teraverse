@@ -1,6 +1,6 @@
 # TerraVerse API foundation
 
-This Laravel 13 app is the planned authoritative server boundary. Its current endpoints authenticate accounts, issue capped starter Terra Gold, return a wallet statement and let players buy wheat from a finite NPC depot. An internal market service reserves and settles wheat orders with persisted inventory and TG postings; no player order endpoint or production job exists yet. The Node economic sandbox at the repository root remains a separate local design tool. Registration does not create a plot, workers, or a business yet.
+This Laravel 13 app is the planned authoritative server boundary. Its current endpoints authenticate accounts, issue capped starter Terra Gold, return a wallet statement, let players buy wheat from a finite NPC depot and run timed wheat jobs with two starter workers. An internal market service reserves and settles wheat orders with persisted inventory and TG postings; no player order endpoint exists yet. The Node economic sandbox at the repository root remains a separate local design tool. Registration does not create a plot or business yet.
 
 ## Local setup
 
@@ -15,7 +15,10 @@ From the repository root, run `npm run setup:server` after `composer install --n
 - `GET /api/wallet/statement`: requires a `game:read` bearer token and returns only that player's available/reserved starter balances and ledger entries. Eligible TG is zero.
 - `GET /api/supply/wheat`: requires `game:read`; returns remaining NPC wheat stock and its current fixed 10 TG unit price.
 - `POST /api/supply/wheat/purchase`: requires `game:play`; accepts `quantity` (1–1,000) and `requestKey` (8–80 letters, digits, `_` or `-`). Moves finite wheat to the player and starter TG to a system account once per key. A replay returns the original receipt.
+- `GET /api/production/state`: requires `game:read`; returns the fixed wheat recipe, the player's two workers, recent jobs and wheat inventory.
+- `POST /api/production/jobs`: requires an actual `game:play` bearer token; accepts `workerId` and `requestKey`. Starts one `grow-wheat` job on an idle owned worker, charges 50 test TG and sets a server-controlled 10-minute ready time.
+- `POST /api/production/jobs/{job}/complete`: requires `game:play`; after the ready time, credits 100 wheat exactly once and frees the worker. An early attempt returns 409.
 
-Registration and login are limited to five requests per minute per client. Passwords are hashed, emails are normalized, and the API never accepts a client-supplied wallet balance. The web welcome page is still scaffold content; no playable client is connected. API tokens are for the early API/mobile boundary. A first-party browser client will use Sanctum session/CSRF authentication when it is built. There are no admin accounts, payment or withdrawal endpoints.
+Registration and login are limited to five requests per minute per client. Passwords are hashed, emails are normalized, and the API never accepts a client-supplied wallet balance, job output, cost or ready time. The web welcome page is still scaffold content; no playable client is connected. This production slice has no land, input-material, equipment or automatic scheduler rules yet. A first-party browser client needs a designed session/CSRF flow. There are no admin accounts, payment or withdrawal endpoints.
 
 See the root [concept](../docs/TERRAVERSE_GAME_CONCEPT.md), [architecture](../docs/ARCHITECTURE.md), and [progress](../docs/PROGRESS.md).

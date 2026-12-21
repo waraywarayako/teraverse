@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Economy\TerraGoldLedger;
+use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,10 @@ use OverflowException;
 
 class AuthController extends Controller
 {
-    public function __construct(private readonly TerraGoldLedger $ledger) {}
+    public function __construct(
+        private readonly TerraGoldLedger $ledger,
+        private readonly WheatProductionService $production,
+    ) {}
 
     public function register(Request $request): JsonResponse
     {
@@ -39,6 +43,7 @@ class AuthController extends Controller
                     'password' => Hash::make($validated['password']),
                 ]);
                 $this->ledger->issueStarter($user);
+                $this->production->grantStarterWorkers($user);
 
                 return [
                     'user' => $user,

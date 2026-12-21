@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Economy;
+
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+class WheatProductionService
+{
+    public function __construct(private readonly TerraGoldLedger $ledger) {}
+
+    public function grantStarterWorkers(User $user): void
+    {
+        foreach ([1, 2] as $slot) {
+            DB::table('production_workers')->insertOrIgnore([
+                'owner_user_id' => $user->id,
+                'starter_slot' => $slot,
+                'state' => 'idle',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    /** @return array{recipeKey: string, outputQuantity: int, costTG: int, durationMinutes: int, rulesVersion: string} */
+    public function recipe(): array
+    {
+        $costTG = config('game.wheat_production_cost_tg');
+        $output = config('game.wheat_production_output');
+        $minutes = config('game.wheat_production_minutes');
+        $rulesVersion = config('game.wheat_production_rules_version');
+        if (! is_int($costTG) || $costTG < 1 || $costTG > 1_000_000
+            || ! is_int($output) || $output < 1 || $output > 1_000_000
+            || ! is_int($minutes) || $minutes < 1 || $minutes > 1440
+            || ! is_string($rulesVersion) || $rulesVersion === '') {
+            throw new RuntimeException('Invalid wheat production rules.');
+        }
+
+        return [
+            'recipeKey' => 'grow-wheat',
+            'outputQuantity' => $output,
+            'costTG' => $costTG,
+            'durationMinutes' => $minutes,
+            'rulesVersion' => $rulesVersion,
+        ];
+    }
+
+    public function start(User $user, int $workerId, string $requestKey): object
+    {
+        if ($workerId < 1 || ! preg_match('/^[A-Za-z0-9_-]{8,80}$/', $requestKey)) {
+            throw new RuntimeException('Invalid wheat production request.');
+        }
+        $recipe = $this->recipe();
+
+        try {
+            return DB::transaction(function () use ($user, $workerId, $requestKey, $recipe): object {
+                $existing = $this->replayedJob($user, $workerId, $requestKey);
+                if ($existing !== null) {
+                    return $existing;
+                }
+
+                $worker = DB::table('production_workers')->where('id', $workerId)->lockForUpdate()->first();
+                if ($worker === null || (int) $worker->owner_user_id !== (int) $user->id) {
+                    throw new RuntimeException('Worker not found for player.');
+                }
+                if ($worker->state !== 'idle') {
+                    throw new RuntimeException('Worker is already busy.');
+                }
+
+                $productId = DB::table('market_products')->where('code', 'wheat')->value('id');
+                $free = DB::table('tg_accounts')->where('account_key', 'player:'.$user->id.':starter')->first();
+                $operations = DB::table('tg_accounts')->where('account_key', 'system:wheat-production:starter')->first();
+                if ($productId === null || $free === null || $operations === null) {
+                    throw new RuntimeException('Wheat production accounts are missing.');
+                }
+
+                $startedAt = now();
+                $jobId = DB::table('production_jobs')->insertGetId([
+                    'owner_user_id' => $user->id,
+                    'worker_id' => $workerId,
+                    'product_id' => $productId,
+                    'recipe_key' => $recipe['recipeKey'],
+                    'request_key' => $requestKey,
+                    'output_quantity' => $recipe['outputQuantity'],
+                    'cost_tg' => $recipe['costTG'],
+                    'rules_version' => $recipe['rulesVersion'],
+                    'ready_at' => $startedAt->copy()->addMinutes($recipe['durationMinutes']),
+                    'completed_at' => null,
+                    'status' => 'pending',
+                    'created_at' => $startedAt,
+                    'updated_at' => $startedAt,
+                ]);
+                $this->ledger->post('production:job:'.$jobId, 'wheat-production-cost', [
+                    $free->id => -$recipe['costTG'],
+                    $operations->id => $recipe['costTG'],
+                ], $recipe['rulesVersion']);
+                $updated = DB::table('production_workers')->where('id', $workerId)
+                    ->where('state', 'idle')->update(['state' => 'busy', 'updated_at' => now()]);
+                if ($updated !== 1) {
+                    throw new RuntimeException('Worker changed during production start.');
+                }
+
+                return DB::table('production_jobs')->where('id', $jobId)->first();
+            }, attempts: 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            $existing = $this->replayedJob($user, $workerId, $requestKey);
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            throw $exception;
+        }
+    }
+
+    public function complete(User $user, int $jobId): object
+    {
+        return DB::transaction(function () use ($user, $jobId): object {
+            $job = DB::table('production_jobs')->where('id', $jobId)->lockForUpdate()->first();
+            if ($job === null || (int) $job->owner_user_id !== (int) $user->id) {
+                throw new RuntimeException('Production job not found for player.');
+            }
+            if ($job->status === 'completed') {
+                return $job;
+            }
+            if ($job->status !== 'pending' || now()->lt(Carbon::parse($job->ready_at))) {
+                throw new RuntimeException('Production job is not ready.');
+            }
+            $worker = DB::table('production_workers')->where('id', $job->worker_id)->lockForUpdate()->first();
+            if ($worker === null || (int) $worker->owner_user_id !== (int) $user->id || $worker->state !== 'busy') {
+                throw new RuntimeException('Production worker state is invalid.');
+            }
+
+            DB::table('player_inventory')->insertOrIgnore([
+                'owner_user_id' => $user->id,
+                'product_id' => $job->product_id,
+                'quantity' => 0,
+                'reserved_quantity' => 0,
+            ]);
+            $inventory = DB::table('player_inventory')->where('owner_user_id', $user->id)
+                ->where('product_id', $job->product_id)->lockForUpdate()->first();
+            if ($inventory === null || (int) $inventory->quantity > PHP_INT_MAX - (int) $job->output_quantity) {
+                throw new RuntimeException('Production inventory capacity exceeded.');
+            }
+            $updatedInventory = DB::table('player_inventory')->where('id', $inventory->id)
+                ->where('quantity', $inventory->quantity)
+                ->update(['quantity' => (int) $inventory->quantity + (int) $job->output_quantity]);
+            $updatedWorker = DB::table('production_workers')->where('id', $worker->id)
+                ->where('state', 'busy')->update(['state' => 'idle', 'updated_at' => now()]);
+            $updatedJob = DB::table('production_jobs')->where('id', $job->id)->where('status', 'pending')
+                ->update(['status' => 'completed', 'completed_at' => now(), 'updated_at' => now()]);
+            if ($updatedInventory !== 1 || $updatedWorker !== 1 || $updatedJob !== 1) {
+                throw new RuntimeException('Production job changed during completion.');
+            }
+
+            return DB::table('production_jobs')->where('id', $jobId)->first();
+        }, attempts: 3);
+    }
+
+    private function replayedJob(User $user, int $workerId, string $requestKey): ?object
+    {
+        $existing = DB::table('production_jobs')->where('owner_user_id', $user->id)
+            ->where('request_key', $requestKey)->first();
+        if ($existing !== null && (int) $existing->worker_id !== $workerId) {
+            throw new RuntimeException('Production request key was reused with different terms.');
+        }
+
+        return $existing;
+    }
+}

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Economy\MarketService;
 use App\Economy\TerraGoldLedger;
+use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -103,6 +104,30 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertSame($beforeStock - 1, (int) DB::table('npc_supplies')->value('available_quantity'));
         $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $buyer->id, 'quantity' => 1]);
         $this->assertSame(99_990, app(TerraGoldLedger::class)->starterBalance($buyer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_due_production_job_completes_once_after_new_processes_boot(): void
+    {
+        $farmer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($farmer);
+        $production = app(WheatProductionService::class);
+        $production->grantStarterWorkers($farmer);
+        $workerId = DB::table('production_workers')->where('owner_user_id', $farmer->id)->value('id');
+        $job = $production->start($farmer, (int) $workerId, 'recovery-job-'.bin2hex(random_bytes(4)));
+        DB::table('production_jobs')->where('id', $job->id)->update(['ready_at' => now()->subMinute()]);
+
+        $completions = $this->runConcurrentBuys([
+            [$farmer, 'complete-one', (int) $job->id, 0],
+            [$farmer, 'complete-two', (int) $job->id, 0],
+        ], 'production-complete');
+
+        $this->assertSame($completions[0]['id'], $completions[1]['id']);
+        $this->assertSame('completed', $completions[0]['status']);
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
+        $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'idle']);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 50]);
+        $this->assertDatabaseCount('production_jobs', 1);
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 

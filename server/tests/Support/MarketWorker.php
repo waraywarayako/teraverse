@@ -2,6 +2,7 @@
 
 use App\Economy\MarketService;
 use App\Economy\NpcSupplyService;
+use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 
@@ -23,7 +24,10 @@ while (! file_exists($gatePath)) {
 
 try {
     $user = User::findOrFail((int) $userId);
-    if ($operation === 'npc-purchase') {
+    if ($operation === 'production-complete') {
+        $job = app(WheatProductionService::class)->complete($user, (int) $unitPriceTG);
+        echo json_encode(['id' => $job->id, 'status' => $job->status]);
+    } elseif ($operation === 'npc-purchase') {
         $purchase = app(NpcSupplyService::class)->purchaseWheat($user, (int) $quantity, $requestKey);
         echo json_encode(['id' => $purchase->id, 'status' => 'purchased']);
     } else {
