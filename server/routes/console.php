@@ -1,5 +1,6 @@
 <?php
 
+use App\Economy\WheatMarketMonitor;
 use App\Economy\WheatProductionService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -23,3 +24,16 @@ Artisan::command('production:complete-due {--limit=100}', function () {
 })->purpose('Settle due wheat jobs once using server time');
 
 Schedule::command('production:complete-due --limit=100')->everyMinute()->withoutOverlapping(2);
+
+Artisan::command('market:monitor-wheat {--days=7}', function () {
+    $days = filter_var($this->option('days'), FILTER_VALIDATE_INT);
+    if ($days === false || $days < 1 || $days > 30) {
+        $this->error('Days must be an integer from 1 to 30.');
+
+        return 1;
+    }
+
+    $this->line(json_encode(app(WheatMarketMonitor::class)->report($days), JSON_THROW_ON_ERROR));
+
+    return 0;
+})->purpose('Report settled wheat fill volume and pairs needing manual review');

@@ -14,6 +14,7 @@ From the repository root, run `npm run setup:server` after `composer install --n
 - `POST /api/auth/logout`: revokes the presented bearer token.
 - `GET /api/wallet/statement`: requires a `game:read` bearer token and returns only that player's available/reserved starter balances and ledger entries. Eligible TG is zero.
 - `GET /api/market/wheat/rules`: requires `game:read`; publishes current `market-3` wheat order bounds (1–200 TG/unit, up to 1,000 units), hourly limit, virtual tax/fee and inventory cap. There is no player order mutation route.
+- `GET /api/market/wheat/history?days=7`: requires `game:read`; returns up to 30 UTC days of settled-fill daily counts, volume, low/high and integer volume-weighted wheat prices. No player IDs or NPC depot purchases appear.
 - `GET /api/supply/wheat`: requires `game:read`; returns remaining NPC wheat stock and its current fixed 10 TG unit price.
 - `POST /api/supply/wheat/purchase`: requires `game:play`; accepts `quantity` (1–1,000) and `requestKey` (8–80 letters, digits, `_` or `-`). Moves finite wheat to the player and starter TG to a system account once per key. A replay returns the original receipt.
 - `GET /api/production/state`: requires `game:read`; returns the fixed wheat recipe, the player's two workers, recent jobs and wheat inventory.
@@ -25,3 +26,5 @@ Registration and login are limited to five requests per minute per client. Passw
 For local automatic due-job settlement, run `php artisan schedule:work` in a separate terminal while the API is running, or invoke `php artisan production:complete-due` manually. The registered minute schedule checks up to 100 due jobs per run. Full-inventory jobs remain pending and are retried after five minutes. No background scheduler process or Redis queue is installed by setup, so offline progress requires this local process to stay running.
 
 See the root [concept](../docs/TERRAVERSE_GAME_CONCEPT.md), [architecture](../docs/ARCHITECTURE.md), and [progress](../docs/PROGRESS.md).
+
+For a manual trading-pair review report, run `php artisan market:monitor-wheat --days=7`. It reports repeated and two-way fill pairs to the operator only; it does not block accounts or change TG.

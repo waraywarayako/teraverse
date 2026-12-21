@@ -1,5 +1,23 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, settled wheat history and manual review signals
+
+Branch: `main`; starting verified commit: `b0232fa211ca98d9d1edf5b821fa40a98b5bc2f9` (`Record wheat market rules verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final feature/documentation commits and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added a read-only `GET /api/market/wheat/history?days=7` route for authenticated `game:read` callers. It returns 1–30 UTC days of daily aggregated settled wheat fills: count, quantity, gross TG, low/high price and integer volume-weighted price. Empty days and NPC depot purchases are excluded, and no player/order IDs are exposed. Added a `created_at` fill index. Added the operator-only `php artisan market:monitor-wheat --days=7` report for repeated or two-way trading pairs. It reports up to 20 pairs with IDs for manual review; it never blocks accounts or alters TG. The player order API, real payments and withdrawals remain disabled.
+
+Files changed: `server/app/Economy/{WheatMarketHistory,WheatMarketMonitor}.php`, `server/app/Http/Controllers/MarketHistoryController.php`, `server/database/migrations/2026_12_21_040000_index_market_fill_history.php`, `server/routes/{api,console}.php`, `server/tests/Feature/{MarketHistoryApiTest,MarketMonitorCommandTest,MySqlMarketConcurrencyTest}.php`, `CHANGELOG.md`, `README.md`, `server/README.md`, and shared `docs/` API, architecture, database, decisions, rules, security, testing and handoff files. No dependency, payment or withdrawal path was added.
+
+Verification on this machine:
+
+- `cd server; php artisan test --compact` on default in-memory SQLite — 49 total, 41 passed, 8 MySQL-only skipped, 405 assertions, 0 failed.
+- Same full command with `DB_CONNECTION=mysql`, `DB_DATABASE=terraverse_codex_test` and guarded loopback test credentials — 49 passed, 483 assertions, 0 failed. The first MySQL run exposed a rollback dependency when a composite fill index became the foreign-key index; changed it to an independent `created_at` index, then the focused rollback test and full suite passed.
+- Focused `php artisan test --compact --filter="MarketHistoryApiTest|MarketMonitorCommandTest"` after the final monitoring query — 3 passed, 46 assertions on SQLite and 3 passed, 46 assertions on isolated MySQL.
+- `cd server; php vendor/bin/pint --test --format agent` — passed. `php artisan route:list --path=api --except-vendor` — 12 routes, with two read-only market routes and no player order mutation route.
+- Local SQLite `php artisan migrate:status` showed only the new index pending; `php artisan migrate --force` applied that migration. Local live checks returned 200 for `/up`, 401 for unauthenticated `/api/market/wheat/history`, and 200 for the Node sandbox dashboard. Initial sandboxed PHP test/HTTP attempts hit filesystem/network access limits; the same checks passed with approved local access.
+
+Next action: calibrate the provisional 1–200 TG wheat band against reproducible economy scenarios; design approved review/block management and automatic related-account/circular-trade detection before exposing player orders. Keep manual report signals separate from enforcement. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, published wheat market rules
 
 Branch: `main`; last verified feature commit: `2f08d21893a92e1156bee2dabbac7973f7d43312` (`Publish wheat market order limits`), based on `534b6a22b691637c9294c320fa7383a1797af34e`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.

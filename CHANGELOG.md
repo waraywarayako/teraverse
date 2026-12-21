@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — settled wheat history and review signals
+
+- Added authenticated daily wheat fill price history with volume-weighted price, low/high price and trade volume for a bounded 1–30-day UTC window.
+- Added an operator-only command that reports repeated or two-way trading pairs for manual review without blocking accounts.
+- Indexed fill history and tested the read permissions, aggregation and monitoring command.
+
 ## Unreleased — published wheat market limits
 
 - Published versioned, read-only wheat order rules for authenticated players and enforced a provisional 1–200 TG/unit, 1,000-unit band on new internal orders.
