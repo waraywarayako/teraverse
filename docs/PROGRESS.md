@@ -1,5 +1,21 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, scoped market appeal decision permission
+
+Branch: `main`; feature commit: `16b1c4c` (`Scope market appeal decisions to a separate role`), based on verified remote commit `f4d75de84da867cef4cb0462189a15ee28cdc7e0` (`Record appeal verdict rules and verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final documentation commit, remote head and clean tree before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added a separate `market_appeal_decider` role, granted to no account by migration, and `market:appeal-decide` bearer ability. Appeal decisions now require both current reviewer and appeal-decider roles and the dedicated ability; the service rechecks the roles under the user lock. The local-only role command accepts a whitelisted `--role` and records grant/revoke events. New login tokens receive the decision ability only when both roles are present. No active block, player order, TG, inventory, payment or withdrawal mutation was added. No local user received either role.
+
+Files changed: `server/database/migrations/2026_12_21_100000_add_market_appeal_decider_role.php`, `server/app/Economy/{MarketReviewerRoles,MarketReviewAppeals}.php`, `server/app/Http/Controllers/{AuthController,MarketReviewAppealController}.php`, `server/routes/console.php`, `server/tests/Feature/{MarketReviewApiTest,MarketReviewAppealApiTest,MySqlMarketConcurrencyTest}.php`, `CHANGELOG.md` and shared API, architecture, database, decisions, game rules, security, testing and handoff docs. No dependency or player order route was added.
+
+Verification on this machine:
+
+- Focused SQLite `cd server; php artisan test --compact --filter="MarketReviewAppealApiTest|MarketReviewApiTest|test_capacity_migration_backfills_existing_open_buy_orders"` — 7 total, 6 passed, 1 MySQL-only skipped, 122 assertions. Full SQLite `cd server; php artisan test --compact` — 59 total, 51 passed, 8 MySQL-only skipped, 621 assertions, 0 failed.
+- Guarded isolated MySQL `terraverse_codex_test` focused same filter — 7 passed, 125 assertions. The full guarded MySQL rerun stalled without output for several minutes during heavy local process load and only our test process was stopped; it is **not verified** for this slice. The previous slice's full guarded MySQL run passed 57 tests, 682 assertions before these role changes. The current focused MySQL tests cover the changed role, login, verdict and ten-migration rollback paths.
+- `cd server; php vendor/bin/pint --test --format agent` — passed. `cd server; php artisan migrate --force` applied the additive appeal-decider role migration to local SQLite without assigning a user role. `git diff --check` passed. A redundant read-only `migrate:status` command stalled under load and was stopped; migration output already confirmed application.
+
+Next action: authenticated production role administration, a separately scoped proposal approver, governed enforcement/release and notification delivery before any active trade block. Continue hidden-account/ring detection, market-scale stress, offline economy and Milestone C. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, independent market appeal verdicts
 
 Branch: `main`; feature commit: `d0d0435` (`Add independent market appeal verdicts`), based on verified remote commit `287b5208b4381c711597ee29dce6d5bd5cdf0e7f` (`Record appeal intake verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final documentation commit and remote head before continuing.

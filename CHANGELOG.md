@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — scoped appeal decision permission
+
+- Added a separate `market_appeal_decider` role and `market:appeal-decide` token ability for appeal verdicts. Both the reviewer and appeal decider roles must remain assigned at decision time.
+- Local role grants and revocations are audited; no account is granted the new role by migration. Trade enforcement remains disabled.
+
 ## Unreleased — independent appeal verdicts
 
 - Added accept/deny appeal decisions by a reviewer separate from the player, proposer and checker, with recorded reason and time.
