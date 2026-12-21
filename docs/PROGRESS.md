@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, two-reviewer block proposal records
 
-Branch: `main`; starting verified remote commit: `4ddabd99a49b8d6a992237f08a06f3ad32e2bf2a` (`Record reviewer evidence verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+Branch: `main`; last verified feature commit: `043b979` (`Record two-reviewer market block proposals`), based on starting verified remote commit `4ddabd99a49b8d6a992237f08a06f3ad32e2bf2a` (`Record reviewer evidence verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added evidence-bound `market_block_proposals` with one proposal per case/evidence hash, proposer ID/reason, checker ID/reason, decision time and pending/approved/rejected state. Three scoped reviewer API routes create, list and decide proposals. Exact replay is idempotent; the checker must be a different current reviewer account; stale evidence, already blocked pairs and conflicting decisions are rejected. A pending or approved proposal prevents dismissal for its evidence snapshot; rejection permits dismissal. **Approval is a recorded recommendation only.** There is no write to `market_trade_blocks`, no player notice/appeal, and no change to matching, TG, inventory, payments or withdrawals. No account received a reviewer role in local data.
 
