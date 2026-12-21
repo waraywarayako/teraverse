@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — scheduled wheat completion
+
+- Added a minute-based Laravel command that settles due wheat jobs through the existing one-time production transaction.
+- Deferred full-inventory jobs for five minutes to let later due work proceed; exposed retry time in production state.
+- Tested early timing, one-time settlement, blocked retry and schedule registration. A persistent schedule runner is not deployed.
+
 ## Unreleased — market storage and abuse guards
 
 - Reserved future wheat storage for open buy orders, including migration backfill, partial-fill consumption and cancellation release.

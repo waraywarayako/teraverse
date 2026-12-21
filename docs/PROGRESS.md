@@ -1,5 +1,23 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, scheduled due wheat settlement
+
+Branch: `main`; starting verified commit: `be98d23ee3caf1be485f5341c0b4747b0c3407b7` (`Record market storage verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final feature and documentation commits, working tree and remote head before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C playable world is unstarted. Added `production:complete-due`, a bounded Laravel command registered for every minute in `routes/console.php`. It selects pending jobs after their server ready and retry times and calls the same transactional one-time completion method as the authenticated route. A full-inventory job stays pending and receives a five-minute `next_attempt_at`; never-attempted jobs are scanned first. Manual completion can still succeed earlier if space becomes available. Successful completion clears retry time. Tests cover early rejection, automatic due settlement, one-time credit and capacity retry after a market sale frees space. The schedule is registered, but no persistent schedule runner, Redis queue, offline report or production monitoring has been deployed. Real-money payments and withdrawals remain disabled.
+
+Files changed: `server/app/Economy/WheatProductionService.php`, `server/app/Http/Controllers/ProductionController.php`, `server/database/migrations/2026_12_21_030000_add_production_retry_time.php`, `server/routes/console.php`, `server/tests/Feature/{WheatProductionApiTest,MySqlMarketConcurrencyTest}.php`, `README.md`, `server/README.md`, `CHANGELOG.md` and shared `docs/` architecture, API, database, rules, decisions, deployment, security, testing and handoff files. No dependency, global tool, production database or live service was changed.
+
+Verification on this machine:
+
+- Default SQLite: `cd server; php artisan test --compact` — 43 total, 35 passed, 8 MySQL-only skipped, 336 assertions, 0 failed.
+- Guarded isolated WAMP MySQL `terraverse_codex_test`: `cd server; php artisan test --compact` with `DB_CONNECTION=mysql`, `DB_DATABASE=terraverse_codex_test`, loopback host and local test credentials — 43 passed, 414 assertions, 0 failed. The first full run failed only because the legacy migration test rolled back two rather than the now three newest migrations; its rollback step was corrected and the full suite passed on rerun.
+- `npm run setup:server` — applied `2026_12_21_030000_add_production_retry_time` to ignored local SQLite; reported ready.
+- `cd server; php artisan schedule:list` — showed the every-minute `production:complete-due --limit=100` task.
+- `cd server; php vendor/bin/pint --test --format agent` — passed; `npm run typecheck` — passed; `npm test` — 13 passed, 0 failed.
+
+Next action: verify Redis, operate/monitor a persistent schedule runner, add offline reports, and complete the remaining market abuse controls before player order routes. Land/equipment/input-aware production and the 2D client remain unfinished. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, buy-order storage and market safeguards
 
 Branch: `main`; last verified code commit: `8f4d713a6506396843432741fe0eb4656f813efd` (`Reserve buy storage and guard market order velocity`), based on prior remote head `4146a25f92fb2e2d17d7bc1c46a272f10c955775`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check the final documentation commit ID, working tree and remote head before continuing.

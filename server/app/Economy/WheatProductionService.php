@@ -91,6 +91,7 @@ class WheatProductionService
                     'cost_tg' => $recipe['costTG'],
                     'rules_version' => $recipe['rulesVersion'],
                     'ready_at' => $startedAt->copy()->addMinutes($recipe['durationMinutes']),
+                    'next_attempt_at' => null,
                     'completed_at' => null,
                     'status' => 'pending',
                     'created_at' => $startedAt,
@@ -157,13 +158,50 @@ class WheatProductionService
             $updatedWorker = DB::table('production_workers')->where('id', $worker->id)
                 ->where('state', 'busy')->update(['state' => 'idle', 'updated_at' => now()]);
             $updatedJob = DB::table('production_jobs')->where('id', $job->id)->where('status', 'pending')
-                ->update(['status' => 'completed', 'completed_at' => now(), 'updated_at' => now()]);
+                ->update(['status' => 'completed', 'next_attempt_at' => null,
+                    'completed_at' => now(), 'updated_at' => now()]);
             if ($updatedInventory !== 1 || $updatedWorker !== 1 || $updatedJob !== 1) {
                 throw new RuntimeException('Production job changed during completion.');
             }
 
             return DB::table('production_jobs')->where('id', $jobId)->first();
         }, attempts: 3);
+    }
+
+    /** @return array{checked: int, deferredForCapacity: int} */
+    public function settleDueJobs(int $limit): array
+    {
+        if ($limit < 1 || $limit > 1000) {
+            throw new RuntimeException('Invalid due-job batch limit.');
+        }
+        $cutoff = now();
+        $dueJobs = DB::table('production_jobs')->where('status', 'pending')
+            ->where('ready_at', '<=', $cutoff)
+            ->where(function ($query) use ($cutoff): void {
+                $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $cutoff);
+            })
+            ->orderBy('next_attempt_at')->orderBy('ready_at')->orderBy('id')
+            ->limit($limit)->get(['id', 'owner_user_id']);
+
+        $deferred = 0;
+        foreach ($dueJobs as $job) {
+            $user = User::find($job->owner_user_id);
+            if ($user === null) {
+                throw new RuntimeException('Production job owner is missing.');
+            }
+            try {
+                $this->complete($user, (int) $job->id);
+            } catch (RuntimeException $exception) {
+                if ($exception->getMessage() !== 'Wheat inventory capacity exceeded.') {
+                    throw $exception;
+                }
+                DB::table('production_jobs')->where('id', $job->id)->where('status', 'pending')
+                    ->update(['next_attempt_at' => now()->addMinutes(5), 'updated_at' => now()]);
+                $deferred++;
+            }
+        }
+
+        return ['checked' => $dueJobs->count(), 'deferredForCapacity' => $deferred];
     }
 
     private function replayedJob(User $user, int $workerId, string $requestKey): ?object

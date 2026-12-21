@@ -117,7 +117,7 @@ class ProductionController extends Controller
         throw $exception;
     }
 
-    /** @return array{id: int, workerId: int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, completedAt: ?string} */
+    /** @return array{id: int, workerId: int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
     private function publicJob(object $job): array
     {
         return [
@@ -129,6 +129,7 @@ class ProductionController extends Controller
             'outputQuantity' => (int) $job->output_quantity,
             'rulesVersion' => $job->rules_version,
             'readyAt' => $job->ready_at,
+            'nextAttemptAt' => $job->next_attempt_at,
             'completedAt' => $job->completed_at,
         ];
     }

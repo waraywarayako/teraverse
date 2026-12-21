@@ -7,6 +7,7 @@ use App\Economy\TerraGoldLedger;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -220,6 +221,62 @@ class WheatProductionApiTest extends TestCase
             'workerId' => $workerId, 'requestKey' => 'session-job-1',
         ])->assertForbidden();
         $this->assertDatabaseCount('production_jobs', 0);
+    }
+
+    public function test_due_job_command_completes_once_after_server_time(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-21 10:00:00 UTC'));
+        $token = $this->register('offline-farmer@example.com');
+        $farmer = User::where('email', 'offline-farmer@example.com')->firstOrFail();
+        $workerId = DB::table('production_workers')->where('owner_user_id', $farmer->id)->value('id');
+        Auth::forgetGuards();
+        $jobId = $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'offline-due-job',
+        ])->assertOk()->json('job.id');
+
+        $this->travel(9)->minutes();
+        $this->assertSame(0, Artisan::call('production:complete-due'));
+        $this->assertDatabaseHas('production_jobs', ['id' => $jobId, 'status' => 'pending']);
+        $this->travel(1)->minutes();
+        $this->assertSame(0, Artisan::call('production:complete-due'));
+        $this->assertDatabaseHas('production_jobs', ['id' => $jobId, 'status' => 'completed']);
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
+        $this->assertSame(0, Artisan::call('production:complete-due'));
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_due_job_command_defers_full_inventory_and_retries_after_space_frees(): void
+    {
+        config()->set('game.wheat_inventory_capacity', 100);
+        $token = $this->register('retry-farmer@example.com');
+        $farmer = User::where('email', 'retry-farmer@example.com')->firstOrFail();
+        $workers = DB::table('production_workers')->where('owner_user_id', $farmer->id)->orderBy('id')->pluck('id');
+        foreach ($workers as $index => $workerId) {
+            Auth::forgetGuards();
+            $this->withToken($token)->postJson('/api/production/jobs', [
+                'workerId' => $workerId, 'requestKey' => 'retry-job-'.$index,
+            ])->assertOk();
+        }
+        $this->travel(10)->minutes();
+        $this->assertSame(0, Artisan::call('production:complete-due'));
+        $this->assertSame(1, DB::table('production_jobs')->where('status', 'completed')->count());
+        $pending = DB::table('production_jobs')->where('status', 'pending')->first();
+        $this->assertNotNull($pending->next_attempt_at);
+        $this->assertSame(0, Artisan::call('production:complete-due'));
+        $this->assertSame(1, DB::table('production_jobs')->where('status', 'completed')->count());
+
+        $buyer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($buyer);
+        $market = app(MarketService::class);
+        $market->place($farmer, 'sell', 'wheat', 10, 100, 'retry-wheat-sell');
+        $market->place($buyer, 'buy', 'wheat', 10, 100, 'retry-wheat-buy');
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 0]);
+        $this->travel(5)->minutes();
+        $this->assertSame(0, Artisan::call('production:complete-due'));
+        $this->assertSame(2, DB::table('production_jobs')->where('status', 'completed')->count());
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
     private function register(string $email): string
