@@ -5,6 +5,7 @@ use App\Http\Controllers\MarketBlockProposalController;
 use App\Http\Controllers\MarketHistoryController;
 use App\Http\Controllers\MarketReviewAppealController;
 use App\Http\Controllers\MarketReviewController;
+use App\Http\Controllers\MarketRoleChangeController;
 use App\Http\Controllers\MarketRulesController;
 use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\SupplyController;
@@ -45,6 +46,12 @@ Route::get('/admin/market/block-proposals', [MarketBlockProposalController::clas
     ->middleware(['auth:sanctum', 'throttle:30,1']);
 Route::post('/admin/market/block-proposals/{proposal}/decision', [MarketBlockProposalController::class, 'decide'])
     ->whereNumber('proposal')->middleware(['auth:sanctum', 'throttle:5,1']);
+Route::get('/admin/market/role-requests', [MarketRoleChangeController::class, 'index'])
+    ->middleware(['auth:sanctum', 'throttle:30,1']);
+Route::post('/admin/market/role-requests', [MarketRoleChangeController::class, 'store'])
+    ->middleware(['auth:sanctum', 'throttle:5,1']);
+Route::post('/admin/market/role-requests/{roleRequest}/decision', [MarketRoleChangeController::class, 'decide'])
+    ->whereNumber('roleRequest')->middleware(['auth:sanctum', 'throttle:5,1']);
 Route::get('/supply/wheat', [SupplyController::class, 'wheat'])->middleware('auth:sanctum');
 Route::post('/supply/wheat/purchase', [SupplyController::class, 'purchaseWheat'])
     ->middleware(['auth:sanctum', 'throttle:10,1']);

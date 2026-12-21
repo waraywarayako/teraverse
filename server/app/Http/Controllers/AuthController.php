@@ -78,8 +78,9 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid credentials.'], 401);
         }
 
-        $abilities = ['game:read', 'game:play'];
-        if ($this->reviewerRoles->has($user)) {
+        $isRoleAdmin = $this->reviewerRoles->has($user, MarketReviewerRoles::ROLE_ADMIN);
+        $abilities = $isRoleAdmin ? ['market:roles'] : ['game:read', 'game:play'];
+        if (! $isRoleAdmin && $this->reviewerRoles->has($user)) {
             $abilities[] = 'market:review';
             if ($this->reviewerRoles->has($user, MarketReviewerRoles::APPEAL_DECIDER)) {
                 $abilities[] = 'market:appeal-decide';

@@ -14,6 +14,8 @@ class MarketReviewerRoles
 
     public const PROPOSAL_APPROVER = 'market_proposal_approver';
 
+    public const ROLE_ADMIN = 'market_role_admin';
+
     public function has(User $user, string $roleCode = self::REVIEWER): bool
     {
         $this->validateRoleCode($roleCode);
@@ -24,12 +26,14 @@ class MarketReviewerRoles
             ->where('role.code', $roleCode)->exists();
     }
 
-    public function grant(User $user, string $reason, string $roleCode = self::REVIEWER): bool
+    public function grant(User $user, string $reason, string $roleCode = self::REVIEWER,
+        ?User $actor = null, ?int $requestId = null): bool
     {
         $this->validateReason($reason);
         $this->validateRoleCode($roleCode);
+        $this->validateAuditContext($actor, $requestId);
 
-        return DB::transaction(function () use ($user, $reason, $roleCode): bool {
+        return DB::transaction(function () use ($user, $reason, $roleCode, $actor, $requestId): bool {
             $this->lockUser($user);
             $roleId = $this->roleId($roleCode);
             $now = now('UTC');
@@ -41,24 +45,26 @@ class MarketReviewerRoles
                 'updated_at' => $now,
             ]);
             if ($inserted === 1) {
-                $this->record($user, $roleCode, 'granted', $reason);
+                $this->record($user, $roleCode, 'granted', $reason, $actor, $requestId);
             }
 
             return $inserted === 1;
         }, attempts: 3);
     }
 
-    public function revoke(User $user, string $reason, string $roleCode = self::REVIEWER): bool
+    public function revoke(User $user, string $reason, string $roleCode = self::REVIEWER,
+        ?User $actor = null, ?int $requestId = null): bool
     {
         $this->validateReason($reason);
         $this->validateRoleCode($roleCode);
+        $this->validateAuditContext($actor, $requestId);
 
-        return DB::transaction(function () use ($user, $reason, $roleCode): bool {
+        return DB::transaction(function () use ($user, $reason, $roleCode, $actor, $requestId): bool {
             $this->lockUser($user);
             $deleted = DB::table('user_roles')->where('user_id', $user->id)
                 ->where('role_id', $this->roleId($roleCode))->delete();
             if ($deleted === 1) {
-                $this->record($user, $roleCode, 'revoked', $reason);
+                $this->record($user, $roleCode, 'revoked', $reason, $actor, $requestId);
             }
 
             return $deleted === 1;
@@ -84,8 +90,16 @@ class MarketReviewerRoles
 
     private function validateRoleCode(string $roleCode): void
     {
-        if (! in_array($roleCode, [self::REVIEWER, self::APPEAL_DECIDER, self::PROPOSAL_APPROVER], true)) {
+        if (! in_array($roleCode, [self::REVIEWER, self::APPEAL_DECIDER,
+            self::PROPOSAL_APPROVER, self::ROLE_ADMIN], true)) {
             throw new RuntimeException('Unsupported market reviewer role.');
+        }
+    }
+
+    private function validateAuditContext(?User $actor, ?int $requestId): void
+    {
+        if (($actor === null) !== ($requestId === null) || ($requestId !== null && $requestId < 1)) {
+            throw new RuntimeException('Invalid market role audit context.');
         }
     }
 
@@ -96,13 +110,16 @@ class MarketReviewerRoles
         }
     }
 
-    private function record(User $user, string $roleCode, string $action, string $reason): void
+    private function record(User $user, string $roleCode, string $action, string $reason,
+        ?User $actor, ?int $requestId): void
     {
         DB::table('role_assignment_events')->insert([
             'user_id' => $user->id,
             'role_code' => $roleCode,
             'action' => $action,
             'reason' => $reason,
+            'actor_user_id' => $actor?->id,
+            'role_change_request_id' => $requestId,
             'created_at' => now('UTC'),
             'updated_at' => now('UTC'),
         ]);
