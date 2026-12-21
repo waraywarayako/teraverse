@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, player notice and appeal intake
 
-Branch: `main`; starting verified remote commit: `32bcf3606ae66532cdba458df3292e10a0eea0be` (`Record proposal retry verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+Branch: `main`; last verified feature commit: `a588c0e` (`Add player market review notices and appeal intake`), based on starting verified remote commit `32bcf3606ae66532cdba458df3292e10a0eea0be` (`Record proposal retry verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added a pull-based `GET /api/market/review-notices` for approved review recommendations, visible only to either involved account with a real `game:read` bearer token. It returns a generic message, proposal ID/time and the caller's own appeal status, without counterpart IDs, evidence or reviewer reasons. `POST /api/market/review-notices/{proposal}/appeal` accepts one bounded Unicode explanation per affected account with a real `game:play` token; exact replay is idempotent, conflicting retry returns 409, and outsiders/non-approved proposals return 404. `GET /api/admin/market/review-appeals` lets current scoped reviewers inspect pending appeals. No verdict, notification delivery, active block, player order, wallet, payment or withdrawal action was added. No local user received a reviewer role.
 
