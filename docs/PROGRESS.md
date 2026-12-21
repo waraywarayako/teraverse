@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, persisted wheat review evidence
 
-Branch: `main`; starting verified commit: `02ae3bc6268c6ce931eca65db75fb503c0728734` (`Record wheat band benchmark verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+Branch: `main`; last verified feature commit: `1f67997597e72cbaa95b9fa01ee2ccf1cd74ccc2` (`Persist wheat market review evidence`), based on `02ae3bc6268c6ce931eca65db75fb503c0728734`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added `market_review_cases` and `market_review_events` with one case per unordered trading pair and one event per distinct evidence snapshot. Refactored the operator monitor so an hourly `market:scan-wheat --days=7` can persist all repeated or two-way pair signals, not just the top 20 displayed by the report. Same-evidence rescans are idempotent; new fills refresh the case and append evidence. `market:review-cases --limit=20` lists open cases locally. The scanner requires an operating Laravel scheduler; no runner is deployed. Cases do not block trading, change TG or reach a player API. There are no reviewer decisions or appeals yet. Real payments and withdrawals remain disabled.
 
