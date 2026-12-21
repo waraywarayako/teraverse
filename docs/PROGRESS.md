@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, reproducible wheat band proxy benchmark
 
-Branch: `main`; starting verified commit: `8bb309a3f6bce152e97eb6dfdc38d219a4d95532` (`Record wheat history verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final feature/documentation commits and remote head before continuing.
+Branch: `main`; last verified feature commit: `03cfa906cabfa8128162f586a1bb6a92fae8184d` (`Benchmark wheat limits against seeded scenarios`), based on `8bb309a3f6bce152e97eb6dfdc38d219a4d95532`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added local `market:export-wheat-rules` to output current Laravel wheat limits and `npm run calibrate:market` to run a fixed, seeded Node agriculture-sector proxy matrix against them. The matrix covers seven scenarios, 100/1,000/10,000/100,000 simulated players, seeds 1/7/42 and 12 months (84 runs, 1,008 agriculture monthly observations). The reference prices with sales ranged from 5 to 49 TG; zero were outside the current 1–200 TG wheat order band. All 1,008 observations had modeled sales. This compares two early designs, not actual wheat trades or a validated product price. No `market-3` bound, player order route, real payment or withdrawal changed.
 
