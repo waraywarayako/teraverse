@@ -27,7 +27,7 @@ class MarketBlockProposalController extends Controller
         }
         $validated = $request->validate([
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'status' => ['sometimes', 'in:pending,approved,rejected'],
+            'status' => ['sometimes', 'in:pending,approved,rejected,withdrawn'],
         ]);
 
         return response()->json(['proposals' => $this->proposals->list(

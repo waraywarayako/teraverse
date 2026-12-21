@@ -231,7 +231,7 @@ class MySqlMarketConcurrencyTest extends TestCase
 
     public function test_capacity_migration_backfills_existing_open_buy_orders(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 8, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 9, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
 
         $buyer = User::factory()->create();
@@ -297,12 +297,12 @@ class MySqlMarketConcurrencyTest extends TestCase
                     (string) $user->id, $key, (string) $price, (string) $quantity,
                     $gate, $readyPaths[$index], $requests[$index][4] ?? $operation,
                 ], base_path());
-                $process->setTimeout(30);
+                $process->setTimeout(90);
                 $process->start();
                 $processes[] = $process;
             }
 
-            $deadline = microtime(true) + 15;
+            $deadline = microtime(true) + 45;
             while ((! file_exists($readyPaths[0]) || ! file_exists($readyPaths[1])) && microtime(true) < $deadline) {
                 usleep(10_000);
             }

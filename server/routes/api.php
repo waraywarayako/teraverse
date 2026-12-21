@@ -31,6 +31,8 @@ Route::post('/market/review-notices/{proposal}/appeal', [MarketReviewAppealContr
     ->whereNumber('proposal')->middleware(['auth:sanctum', 'throttle:5,1']);
 Route::get('/admin/market/review-appeals', [MarketReviewAppealController::class, 'index'])
     ->middleware(['auth:sanctum', 'throttle:30,1']);
+Route::post('/admin/market/review-appeals/{appeal}/decision', [MarketReviewAppealController::class, 'decide'])
+    ->whereNumber('appeal')->middleware(['auth:sanctum', 'throttle:5,1']);
 Route::get('/admin/market/review-cases', [MarketReviewController::class, 'index'])
     ->middleware(['auth:sanctum', 'throttle:30,1']);
 Route::get('/admin/market/review-cases/{case}/evidence', [MarketReviewController::class, 'evidence'])

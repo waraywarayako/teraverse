@@ -101,7 +101,7 @@ class MarketBlockProposals
     /** @return list<array<string, mixed>> */
     public function list(int $limit, string $status): array
     {
-        if ($limit < 1 || $limit > 100 || ! in_array($status, ['pending', 'approved', 'rejected'], true)) {
+        if ($limit < 1 || $limit > 100 || ! in_array($status, ['pending', 'approved', 'rejected', 'withdrawn'], true)) {
             throw new RuntimeException('Invalid market block proposal query.');
         }
 

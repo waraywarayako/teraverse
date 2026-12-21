@@ -80,6 +80,49 @@ class MarketReviewAppealController extends Controller
         return response()->json(['appeals' => $this->appeals->pending((int) ($validated['limit'] ?? 20))]);
     }
 
+    public function decide(Request $request, int $appeal): JsonResponse
+    {
+        if (! $this->authorized($request, 'market:review') || ! $this->roles->has($request->user())) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+        if (array_diff(array_keys($request->all()), ['decision', 'reason']) !== []) {
+            return response()->json(['message' => 'Unexpected request fields.'], 422);
+        }
+        $validated = $request->validate([
+            'decision' => ['required', 'in:accepted,denied'],
+            'reason' => ['required', 'string', 'regex:/^[A-Za-z0-9 _.,-]{8,120}$/'],
+        ]);
+        try {
+            /** @var User $reviewer */
+            $reviewer = $request->user();
+            $decided = $this->appeals->decide($reviewer, $appeal, $validated['decision'], $validated['reason']);
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() === 'Market reviewer role required.') {
+                return response()->json(['message' => 'Forbidden.'], 403);
+            }
+            if ($exception->getMessage() === 'Market review appeal not found.') {
+                return response()->json(['message' => 'Not found.'], 404);
+            }
+            if (in_array($exception->getMessage(), [
+                'An independent reviewer must decide the appeal.',
+                'Market review appeal already decided.',
+                'Market review recommendation is no longer approved.',
+            ], true)) {
+                return response()->json(['message' => $exception->getMessage()], 409);
+            }
+
+            throw $exception;
+        }
+
+        return response()->json([
+            'id' => (int) $decided->id,
+            'proposalId' => (int) $decided->proposal_id,
+            'status' => $decided->status,
+            'reason' => $decided->decision_reason,
+            'decidedAt' => $decided->decided_at,
+        ]);
+    }
+
     private function authorized(Request $request, string $ability): bool
     {
         /** @var User $user */
