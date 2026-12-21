@@ -2,7 +2,7 @@
 
 ## 2026-12-21 UTC — Codex, settled wheat history and manual review signals
 
-Branch: `main`; starting verified commit: `b0232fa211ca98d9d1edf5b821fa40a98b5bc2f9` (`Record wheat market rules verification`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final feature/documentation commits and remote head before continuing.
+Branch: `main`; last verified feature commit: `125d32c34140ac6ae2b3c3ab47b90e2fac9c60b9` (`Add settled wheat history and review signals`), based on `b0232fa211ca98d9d1edf5b821fa40a98b5bc2f9`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify the final documentation commit and remote head before continuing.
 
 Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C is unstarted. Added a read-only `GET /api/market/wheat/history?days=7` route for authenticated `game:read` callers. It returns 1–30 UTC days of daily aggregated settled wheat fills: count, quantity, gross TG, low/high price and integer volume-weighted price. Empty days and NPC depot purchases are excluded, and no player/order IDs are exposed. Added a `created_at` fill index. Added the operator-only `php artisan market:monitor-wheat --days=7` report for repeated or two-way trading pairs. It reports up to 20 pairs with IDs for manual review; it never blocks accounts or alters TG. The player order API, real payments and withdrawals remain disabled.
 
