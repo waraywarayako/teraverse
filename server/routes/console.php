@@ -45,6 +45,20 @@ Artisan::command('market:monitor-wheat {--days=7}', function () {
     return 0;
 })->purpose('Report settled wheat fill volume and pairs needing manual review');
 
+Artisan::command('market:monitor-wheat-rings {--days=7} {--limit=20}', function () {
+    $days = filter_var($this->option('days'), FILTER_VALIDATE_INT);
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT);
+    if ($days === false || $days < 1 || $days > 30 || $limit === false || $limit < 1 || $limit > 100) {
+        $this->error('Days must be 1–30 and limit must be 1–100.');
+
+        return 1;
+    }
+
+    $this->line(json_encode(app(WheatMarketMonitor::class)->rings($days, $limit), JSON_THROW_ON_ERROR));
+
+    return 0;
+})->purpose('Report candidate three-account wheat trade cycles for manual review');
+
 Artisan::command('market:export-wheat-rules', function () {
     $this->line(json_encode(app(WheatMarketRules::class)->describe(), JSON_THROW_ON_ERROR));
 
