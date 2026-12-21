@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — scoped proposal approval permission
+
+- Added a separate `market_proposal_approver` role and `market:proposal-decide` token ability for approve/reject decisions. Both the reviewer and proposal approver roles must remain assigned to the checker.
+- The local role command records grants/revocations; migration assigns the role to no account. Proposal approval still creates no active trade block.
+
 ## Unreleased — scoped appeal decision permission
 
 - Added a separate `market_appeal_decider` role and `market:appeal-decide` token ability for appeal verdicts. Both the reviewer and appeal decider roles must remain assigned at decision time.
