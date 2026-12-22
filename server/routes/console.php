@@ -2,6 +2,7 @@
 
 use App\Economy\MarketReviewerRoles;
 use App\Economy\MarketReviewService;
+use App\Economy\WheatMarketCalibration;
 use App\Economy\WheatMarketMonitor;
 use App\Economy\WheatMarketRules;
 use App\Economy\WheatProductionService;
@@ -64,6 +65,19 @@ Artisan::command('market:export-wheat-rules', function () {
 
     return 0;
 })->purpose('Export current public wheat market limits for local calibration');
+
+Artisan::command('market:calibrate-wheat {--days=30}', function () {
+    $days = filter_var($this->option('days'), FILTER_VALIDATE_INT);
+    if ($days === false || $days < 1 || $days > 30) {
+        $this->error('Days must be an integer from 1 to 30.');
+
+        return 1;
+    }
+
+    $this->line(json_encode(app(WheatMarketCalibration::class)->report($days), JSON_THROW_ON_ERROR));
+
+    return 0;
+})->purpose('Compare wheat production batch costs with depot and settled market prices');
 
 Artisan::command('market:scan-wheat {--days=7}', function () {
     $days = filter_var($this->option('days'), FILTER_VALIDATE_INT);

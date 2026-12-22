@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — wheat batch calibration report
+
+- Added a read-only operator command comparing the current wheat recipe charge and settled market history with hypothetical one-batch sale outcomes at the market bounds, depot price and observed volume-weighted price.
+- The report flags references outside the order band and fee-rounding cases that cannot settle. No rule, trade, balance or real-money feature changed.
+
 ## Unreleased — circular wheat trade candidates
 
 - Added an operator-only, read-only report for three-account settled wheat trade cycles with at least two fills on each directed edge.
