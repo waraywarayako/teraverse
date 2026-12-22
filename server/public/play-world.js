@@ -46,7 +46,7 @@ export function plotDetails(snapshot, x, y) {
     if (x < 0 || y < 0) return `Tile (${x}, ${y}) is outside the mapped territory.`;
     const tile = snapshot.tiles.find((item) => item.x === x && item.y === y);
     if (tile?.yours) {
-        return `Your leased ${tile.terrain} plot at (${x}, ${y}). Initial rent-free period through ${snapshot.plot.freeRentUntilUtc} UTC.`;
+        return `Your leased ${tile.terrain} plot at (${x}, ${y}). Rent paid through ${snapshot.plot.rentPaidUntilUtc} UTC; standing: ${snapshot.plot.rentStanding}.`;
     }
     if (tile) return `Leased ${tile.terrain} plot at (${x}, ${y}). Other player details are private.`;
 

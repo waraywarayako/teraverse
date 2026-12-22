@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Economy\MarketReviewerRoles;
 use App\Economy\NpcSupplyService;
 use App\Economy\OfflineProductionReport;
+use App\Economy\StarterPlotLease;
 use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -18,6 +19,7 @@ class BrowserEconomyController extends Controller
         private readonly WheatProductionService $production,
         private readonly MarketReviewerRoles $roles,
         private readonly OfflineProductionReport $offlineReport,
+        private readonly StarterPlotLease $plots,
     ) {}
 
     public function purchaseWheat(Request $request): RedirectResponse
@@ -60,6 +62,7 @@ class BrowserEconomyController extends Controller
                 'Worker not found for player.', 'Worker is already busy.',
                 'Insufficient Terra Gold balance.', 'Production request key was reused with different terms.',
                 'An active owned farmland lease is required.',
+                'Farmland rent is overdue; renew the lease to start a job.',
             ]);
         }
 
@@ -109,6 +112,28 @@ class BrowserEconomyController extends Controller
 
         return redirect()->route('play.index')->with('status',
             'Marked '.$count.' completed wheat jobs as seen.');
+    }
+
+    public function renewLease(Request $request): RedirectResponse
+    {
+        $user = $this->player($request);
+        if (array_diff(array_keys($request->except('_token')), ['requestKey']) !== []) {
+            return back()->withErrors(['action' => 'Unexpected request fields.']);
+        }
+        $validated = $request->validate([
+            'requestKey' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{8,80}$/'],
+        ]);
+        try {
+            $renewal = $this->plots->renew($user, $validated['requestKey']);
+        } catch (RuntimeException $exception) {
+            return $this->knownFailure($exception, [
+                'Active starter lease not found.', 'Lease is already paid too far ahead.',
+                'Insufficient Terra Gold balance.',
+            ]);
+        }
+
+        return redirect()->route('play.index')->with('status',
+            'Renewed starter land through '.$renewal->paid_until.' UTC for '.$renewal->amount_tg.' TG.');
     }
 
     private function player(Request $request): User

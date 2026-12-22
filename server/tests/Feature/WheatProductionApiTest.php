@@ -109,7 +109,8 @@ class WheatProductionApiTest extends TestCase
         $workers = DB::table('production_workers')->where('owner_user_id', $farmer->id)
             ->orderBy('starter_slot')->pluck('id');
         DB::table('plot_leases')->where('plot_id', $plotId)
-            ->update(['free_rent_until' => now('UTC')->subDay()]);
+            ->update(['free_rent_until' => now('UTC')->subDay(),
+                'rent_paid_until' => now('UTC')->subDay()]);
 
         Auth::forgetGuards();
         $first = $this->withToken($token)->postJson('/api/production/jobs', [

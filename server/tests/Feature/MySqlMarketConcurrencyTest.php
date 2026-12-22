@@ -231,9 +231,30 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
+    public function test_concurrent_duplicate_lease_renewal_charges_virtual_tg_once(): void
+    {
+        $farmer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($farmer);
+        app(StarterPlotLease::class)->grant($farmer);
+        $key = 'rent-race-'.bin2hex(random_bytes(4));
+
+        $renewals = $this->runConcurrentBuys([
+            [$farmer, $key, 0, 0],
+            [$farmer, $key, 0, 0],
+        ], 'lease-renew');
+
+        $this->assertSame($renewals[0]['id'], $renewals[1]['id']);
+        $this->assertDatabaseCount('plot_lease_renewals', 1);
+        $this->assertSame(99_900, app(TerraGoldLedger::class)->starterBalance($farmer));
+        $this->assertDatabaseHas('tg_accounts', [
+            'account_key' => 'system:land-rent:starter', 'balance_tg' => 100,
+        ]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
     public function test_capacity_migration_backfills_existing_open_buy_orders(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 16, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 17, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
 
         $buyer = User::factory()->create();

@@ -18,6 +18,8 @@ Route::post('/play/logout', [BrowserAuthController::class, 'logout'])
     ->middleware('auth:web')->name('play.logout');
 Route::get('/play/world', [BrowserWorldController::class, 'show'])
     ->middleware(['auth:web', 'throttle:30,1'])->name('play.world');
+Route::post('/play/land/starter/renew', [BrowserEconomyController::class, 'renewLease'])
+    ->middleware(['auth:web', 'throttle:5,1'])->name('play.land.renew');
 Route::middleware(['auth:web', 'throttle:10,1'])->group(function (): void {
     Route::post('/play/supply/wheat/purchase', [BrowserEconomyController::class, 'purchaseWheat'])
         ->name('play.supply.purchase');

@@ -58,6 +58,8 @@ Route::post('/supply/wheat/purchase', [SupplyController::class, 'purchaseWheat']
     ->middleware(['auth:sanctum', 'throttle:10,1']);
 Route::get('/production/state', [ProductionController::class, 'state'])->middleware('auth:sanctum');
 Route::get('/land/starter', [StarterPlotController::class, 'show'])->middleware('auth:sanctum');
+Route::post('/land/starter/renew', [StarterPlotController::class, 'renew'])
+    ->middleware(['auth:sanctum', 'throttle:5,1']);
 Route::post('/production/jobs', [ProductionController::class, 'start'])
     ->middleware(['auth:sanctum', 'throttle:10,1']);
 Route::post('/production/jobs/{job}/complete', [ProductionController::class, 'complete'])

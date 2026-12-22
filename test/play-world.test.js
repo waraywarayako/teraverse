@@ -35,7 +35,7 @@ test('carry animation is only a presentation of a server-confirmed transition', 
 
 test('selected tile details come from the bounded server snapshot', () => {
   const snapshot = {
-    plot: { freeRentUntilUtc: '2026-12-29 10:00:00' },
+    plot: { rentPaidUntilUtc: '2026-12-29 10:00:00', rentStanding: 'paid' },
     tiles: [
       { x: 3, y: 4, terrain: 'farmland', yours: true },
       { x: 4, y: 4, terrain: 'farmland', yours: false },

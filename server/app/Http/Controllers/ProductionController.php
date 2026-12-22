@@ -111,6 +111,7 @@ class ProductionController extends Controller
             'Insufficient Terra Gold balance.', 'Production request key was reused with different terms.',
             'Wheat inventory capacity exceeded.',
             'An active owned farmland lease is required.',
+            'Farmland rent is overdue; renew the lease to start a job.',
         ], true)) {
             return response()->json(['message' => $exception->getMessage()], 409);
         }

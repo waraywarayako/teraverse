@@ -82,7 +82,17 @@
                 <p>Reward-eligible TG: <strong>0</strong></p>
                 <p>Wheat in inventory: <strong>{{ number_format($wheatQuantity) }}</strong></p>
                 @if ($starterPlot !== null)
-                    <p>Starter plot: <strong>{{ $starterPlot['terrain'] }}</strong> in {{ $starterPlot['territory'] }} at ({{ $starterPlot['x'] }}, {{ $starterPlot['y'] }}). Initial rent-free period through {{ $starterPlot['freeRentUntilUtc'] }} UTC. Rent collection and renewal are not active yet.</p>
+                    <p>Starter plot: <strong>{{ $starterPlot['terrain'] }}</strong> in {{ $starterPlot['territory'] }} at ({{ $starterPlot['x'] }}, {{ $starterPlot['y'] }}). Initial rent-free period through {{ $starterPlot['freeRentUntilUtc'] }} UTC.</p>
+                    <p>Land rent paid through <strong>{{ $starterPlot['rentPaidUntilUtc'] }} UTC</strong>. Standing: <strong>{{ $starterPlot['rentStanding'] }}</strong>. Renewal costs {{ $starterPlot['rentTerms']['costTG'] }} test TG for {{ $starterPlot['rentTerms']['days'] }} days. After {{ $starterPlot['rentTerms']['graceDays'] }} days of grace, new wheat jobs pause until renewal. Rent is never charged automatically.</p>
+                    @if ($starterPlot['canRenew'])
+                        <form method="post" action="{{ route('play.land.renew') }}">
+                            @csrf
+                            <input type="hidden" name="requestKey" value="{{ $requestKey }}">
+                            <button type="submit">Renew land for {{ $starterPlot['rentTerms']['costTG'] }} TG</button>
+                        </form>
+                    @else
+                        <p class="muted">Land is already paid as far ahead as the current renewal limit allows.</p>
+                    @endif
                 @endif
                 <form method="post" action="{{ route('play.logout') }}">
                     @csrf

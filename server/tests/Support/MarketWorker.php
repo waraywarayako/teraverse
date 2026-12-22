@@ -2,6 +2,7 @@
 
 use App\Economy\MarketService;
 use App\Economy\NpcSupplyService;
+use App\Economy\StarterPlotLease;
 use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
@@ -27,6 +28,9 @@ try {
     if ($operation === 'production-complete') {
         $job = app(WheatProductionService::class)->complete($user, (int) $unitPriceTG);
         echo json_encode(['id' => $job->id, 'status' => $job->status]);
+    } elseif ($operation === 'lease-renew') {
+        $renewal = app(StarterPlotLease::class)->renew($user, $requestKey);
+        echo json_encode(['id' => $renewal->id, 'status' => 'renewed']);
     } elseif ($operation === 'market-cancel') {
         $cancelled = app(MarketService::class)->cancel($user, (int) $unitPriceTG);
         echo json_encode(['id' => (int) $unitPriceTG, 'status' => $cancelled ? 'cancelled' : 'already-settled']);

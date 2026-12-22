@@ -13,6 +13,7 @@ class WheatProductionService
     public function __construct(
         private readonly TerraGoldLedger $ledger,
         private readonly WheatInventoryCapacity $capacity,
+        private readonly StarterPlotLease $leases,
     ) {}
 
     public function grantStarterWorkers(User $user): void
@@ -78,9 +79,15 @@ class WheatProductionService
                     ->where('lease.status', 'active')
                     ->where('lease.starts_at', '<=', now('UTC'))
                     ->where('plot.terrain', 'farmland')
-                    ->orderBy('lease.id')->lockForUpdate()->first(['plot.id']);
+                    ->orderBy('lease.id')->lockForUpdate()->first(['plot.id', 'lease.rent_paid_until']);
                 if ($plot === null) {
                     throw new RuntimeException('An active owned farmland lease is required.');
+                }
+                if ($plot->rent_paid_until === null || now('UTC')->gt(
+                    Carbon::parse($plot->rent_paid_until, 'UTC')
+                        ->addDays($this->leases->rentTerms()['graceDays'])
+                )) {
+                    throw new RuntimeException('Farmland rent is overdue; renew the lease to start a job.');
                 }
 
                 $productId = DB::table('market_products')->where('code', 'wheat')->value('id');
