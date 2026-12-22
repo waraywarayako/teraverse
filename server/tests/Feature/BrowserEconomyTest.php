@@ -8,6 +8,7 @@ use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 class BrowserEconomyTest extends TestCase
@@ -52,7 +53,10 @@ class BrowserEconomyTest extends TestCase
         $this->assertDatabaseHas('production_jobs', ['id' => $jobId, 'status' => 'completed']);
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->assertTrue($ledger->reconcile());
-        $this->get('/play')->assertOk()->assertSee('105')->assertSee('99,900');
+        $this->get('/play')->assertOk()->assertSee('105')->assertSee('99,900')
+            ->assertSee('Recent wallet activity')->assertSee('wheat production cost')
+            ->assertSee('npc wheat supply');
+        $this->assertSame([-50, -50, 100_000], array_column($ledger->recentEntries($player), 'deltaTG'));
     }
 
     public function test_browser_actions_require_a_player_session_and_reject_tampering(): void
@@ -85,5 +89,23 @@ class BrowserEconomyTest extends TestCase
         $this->post('/play/supply/wheat/purchase', [
             'quantity' => 1, 'requestKey' => 'admin-buy-0001',
         ])->assertForbidden();
+    }
+
+    public function test_recent_wallet_activity_is_bounded_and_owner_scoped(): void
+    {
+        $first = User::factory()->create();
+        $second = User::factory()->create();
+        $ledger = app(TerraGoldLedger::class);
+        $ledger->issueStarter($first);
+        $ledger->issueStarter($second);
+
+        $entries = $ledger->recentEntries($first, 1);
+        $this->assertCount(1, $entries);
+        $this->assertSame('player:'.$first->id.':starter', $entries[0]['accountKey']);
+        $this->assertSame(100_000, $entries[0]['deltaTG']);
+        $this->assertCount(1, $ledger->recentEntries($second, 10));
+
+        $this->expectException(RuntimeException::class);
+        $ledger->recentEntries($first, 51);
     }
 }

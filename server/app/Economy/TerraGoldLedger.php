@@ -193,6 +193,28 @@ class TerraGoldLedger
         ];
     }
 
+    /** @return list<array{reason: string, accountKey: string, deltaTG: int, postedAt: string}> */
+    public function recentEntries(User $user, int $limit = 10): array
+    {
+        if ($limit < 1 || $limit > 50) {
+            throw new RuntimeException('Wallet activity limit must be 1 to 50.');
+        }
+
+        return DB::table('tg_postings as posting')
+            ->join('tg_accounts as account', 'account.id', '=', 'posting.account_id')
+            ->join('tg_transactions as transaction', 'transaction.id', '=', 'posting.transaction_id')
+            ->where('account.owner_user_id', $user->id)
+            ->orderByDesc('posting.id')
+            ->limit($limit)
+            ->get(['transaction.reason', 'transaction.created_at', 'account.account_key', 'posting.delta_tg'])
+            ->map(fn (object $row): array => [
+                'reason' => $row->reason,
+                'accountKey' => $row->account_key,
+                'deltaTG' => (int) $row->delta_tg,
+                'postedAt' => $row->created_at,
+            ])->all();
+    }
+
     public function reconcile(): bool
     {
         $accountTotal = (int) DB::table('tg_accounts')->sum('balance_tg');

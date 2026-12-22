@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — bounded browser wallet activity
+
+- Displayed the last 10 owner-scoped TG postings on the local browser economy test page so purchases and production charges can be checked against the ledger.
+
 ## Unreleased — browser wheat and worker controls
 
 - Added local, CSRF-protected web forms for finite wheat depot purchases and timed wheat job start/completion, backed by the existing server services.

@@ -126,6 +126,18 @@
                 @endforelse
                 <p class="muted">Refresh this page to see completed jobs. Due jobs can also settle while the local Laravel schedule runner is active.</p>
             </section>
+            <section class="panel" aria-labelledby="activity-heading">
+                <h2 id="activity-heading">Recent wallet activity</h2>
+                @forelse ($walletEntries as $entry)
+                    <div class="row">
+                        <strong>{{ $entry['deltaTG'] > 0 ? '+' : '' }}{{ number_format($entry['deltaTG']) }} TG</strong>
+                        — {{ str_replace('-', ' ', $entry['reason']) }}
+                        <span class="muted">({{ $entry['postedAt'] }} UTC)</span>
+                    </div>
+                @empty
+                    <p>No wallet postings yet.</p>
+                @endforelse
+            </section>
         @endif
     </main>
 </body>

@@ -57,6 +57,7 @@ class BrowserAuthController extends Controller
             'workers' => $user === null ? [] : DB::table('production_workers')
                 ->where('owner_user_id', $user->id)->orderBy('starter_slot')->get()->all(),
             'jobs' => $jobs,
+            'walletEntries' => $user === null ? [] : $this->ledger->recentEntries($user),
             'requestKey' => Str::random(20),
         ]);
     }
