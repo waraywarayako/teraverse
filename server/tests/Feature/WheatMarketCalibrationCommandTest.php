@@ -29,6 +29,14 @@ class WheatMarketCalibrationCommandTest extends TestCase
         $this->assertSame(10, $report['depot']['unitPriceTG']);
         $this->assertSame(100_000, $report['seedDepot']['availableQuantity']);
         $this->assertSame(5, $report['seedDepot']['unitPriceTG']);
+        $this->assertSame([
+            'recipeChargeTG' => 50, 'seedCostTG' => 5, 'operationsChargeTG' => 45,
+            'landRentTGPerTerm' => 100, 'landRentDaysPerTerm' => 7,
+            'batchesPerRentTerm' => null, 'landRentMilliTGPerBatch' => null,
+            'toolCostTGPerBatch' => null, 'laborCostTGPerBatch' => null,
+            'scenarioCostMilliTGPerBatch' => null, 'scenarioInputsProvided' => false,
+            'stillUnpriced' => ['utilities', 'transport', 'storage', 'spoilage', 'unsold stock'],
+        ], $report['costScenario']);
         $this->assertSame(0, $report['observedFills']['fillCount']);
         $this->assertNull($report['observedFills']['weightedUnitPriceTG']);
         $this->assertCount(3, $report['batchQuotes']);
@@ -37,10 +45,21 @@ class WheatMarketCalibrationCommandTest extends TestCase
             'settlementPossible' => true, 'grossTG' => 1000,
             'saleTaxTG' => 20, 'marketFeeTG' => 10, 'sellerNetTG' => 970,
             'afterRecipeCostTG' => 920,
+            'afterScenarioCostMilliTG' => null,
         ], $report['batchQuotes'][1]);
 
         $this->assertSame(1, Artisan::call('market:calibrate-wheat', ['--days' => 0]));
         $this->assertSame(1, Artisan::call('market:calibrate-wheat', ['--days' => 31]));
+        $this->assertSame(1, Artisan::call('market:calibrate-wheat', ['--batches-per-rent' => 0]));
+        $this->assertSame(1, Artisan::call('market:calibrate-wheat', ['--tool-cost-per-batch-tg' => -1]));
+        $this->assertSame(1, Artisan::call('market:calibrate-wheat', ['--labor-cost-per-batch-tg' => 'bad']));
+        $this->assertSame(0, Artisan::call('market:calibrate-wheat', [
+            '--batches-per-rent' => 3, '--tool-cost-per-batch-tg' => 0, '--labor-cost-per-batch-tg' => 0,
+        ]));
+        $rounded = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(33_334, $rounded['costScenario']['landRentMilliTGPerBatch']);
+        $this->assertSame(83_334, $rounded['costScenario']['scenarioCostMilliTGPerBatch']);
+        $this->assertNull($rounded['observedFills']['weightedUnitPriceTG']);
 
         config()->set('game.wheat_production_output', 1);
         config()->set('game.sale_tax_bps', 5000);
@@ -76,8 +95,14 @@ class WheatMarketCalibrationCommandTest extends TestCase
         DB::table('market_fills')->where('id', $oldFillId)->update(['created_at' => now('UTC')->subDays(31)]);
         $postings = DB::table('tg_postings')->count();
 
-        $this->assertSame(0, Artisan::call('market:calibrate-wheat', ['--days' => 7]));
+        $this->assertSame(0, Artisan::call('market:calibrate-wheat', [
+            '--days' => 7, '--batches-per-rent' => 80,
+            '--tool-cost-per-batch-tg' => 2, '--labor-cost-per-batch-tg' => 3,
+        ]));
         $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(1250, $report['costScenario']['landRentMilliTGPerBatch']);
+        $this->assertSame(56_250, $report['costScenario']['scenarioCostMilliTGPerBatch']);
+        $this->assertTrue($report['costScenario']['scenarioInputsProvided']);
         $this->assertSame(2, $report['observedFills']['fillCount']);
         $this->assertSame(5, $report['observedFills']['volume']);
         $this->assertSame(80, $report['observedFills']['grossTG']);
@@ -89,6 +114,7 @@ class WheatMarketCalibrationCommandTest extends TestCase
             'settlementPossible' => true, 'grossTG' => 1600,
             'saleTaxTG' => 32, 'marketFeeTG' => 16, 'sellerNetTG' => 1552,
             'afterRecipeCostTG' => 1502,
+            'afterScenarioCostMilliTG' => 1_495_750,
         ], $report['batchQuotes'][3]);
         $this->assertSame($postings, DB::table('tg_postings')->count());
         $this->assertTrue($ledger->reconcile());

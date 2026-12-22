@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — auditable wheat cost scenarios
+
+- Expanded the read-only wheat calibration command with the current starter land rent term and optional per-batch tool and labor assumptions. It reports a millitoken rent allocation, scenario cost and quote margin only when all assumptions are supplied, while labeling remaining unpriced costs. No production charge, market rule or wallet balance changes.
+
 ## Unreleased — player-owned wheat seeds
 
 - Added authenticated finite-depot seed purchases with a 1,000-unit player seed inventory cap, owner-scoped inventory state and a local `/play` purchase form. Production now consumes owned seeds first: the 5 TG seed cost is paid at purchase, so an owned-seed job charges 45 TG at start; the direct-depot path remains 50 TG. Jobs record `owned` or `depot` input provenance, and seed stock reconciliation includes purchases, owned inventory and both consumption paths. Real-money features remain disabled.

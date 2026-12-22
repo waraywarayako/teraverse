@@ -117,7 +117,7 @@ Artisan::command('market:export-wheat-rules', function () {
     return 0;
 })->purpose('Export current public wheat market limits for local calibration');
 
-Artisan::command('market:calibrate-wheat {--days=30}', function () {
+Artisan::command('market:calibrate-wheat {--days=30} {--batches-per-rent=} {--tool-cost-per-batch-tg=} {--labor-cost-per-batch-tg=}', function () {
     $days = filter_var($this->option('days'), FILTER_VALIDATE_INT);
     if ($days === false || $days < 1 || $days > 30) {
         $this->error('Days must be an integer from 1 to 30.');
@@ -125,7 +125,19 @@ Artisan::command('market:calibrate-wheat {--days=30}', function () {
         return 1;
     }
 
-    $this->line(json_encode(app(WheatMarketCalibration::class)->report($days), JSON_THROW_ON_ERROR));
+    $assumptions = [];
+    foreach (['batches-per-rent' => 1, 'tool-cost-per-batch-tg' => 0, 'labor-cost-per-batch-tg' => 0] as $option => $minimum) {
+        $raw = $this->option($option);
+        $value = $raw === null ? null : filter_var($raw, FILTER_VALIDATE_INT);
+        if ($value === false || ($value !== null && ($value < $minimum || $value > 1_000_000))) {
+            $this->error($option.' must be an integer from '.$minimum.' to 1000000.');
+
+            return 1;
+        }
+        $assumptions[] = $value;
+    }
+
+    $this->line(json_encode(app(WheatMarketCalibration::class)->report($days, ...$assumptions), JSON_THROW_ON_ERROR));
 
     return 0;
 })->purpose('Compare wheat production batch costs with depot and settled market prices');

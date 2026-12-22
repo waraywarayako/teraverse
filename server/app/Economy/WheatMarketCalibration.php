@@ -2,6 +2,8 @@
 
 namespace App\Economy;
 
+use RuntimeException;
+
 class WheatMarketCalibration
 {
     public function __construct(
@@ -9,15 +11,31 @@ class WheatMarketCalibration
         private readonly WheatMarketRules $marketRules,
         private readonly NpcSupplyService $supply,
         private readonly WheatMarketHistory $history,
+        private readonly StarterPlotLease $leases,
     ) {}
 
     /** @return array<string, mixed> */
-    public function report(int $periodDays): array
+    public function report(int $periodDays, ?int $batchesPerRentTerm = null,
+        ?int $toolCostTGPerBatch = null, ?int $laborCostTGPerBatch = null): array
     {
+        if (($batchesPerRentTerm !== null && ($batchesPerRentTerm < 1 || $batchesPerRentTerm > 1_000_000))
+            || ($toolCostTGPerBatch !== null && ($toolCostTGPerBatch < 0 || $toolCostTGPerBatch > 1_000_000))
+            || ($laborCostTGPerBatch !== null && ($laborCostTGPerBatch < 0 || $laborCostTGPerBatch > 1_000_000))) {
+            throw new RuntimeException('Invalid wheat calibration cost assumptions.');
+        }
         $recipe = $this->production->recipe();
         $rules = $this->marketRules->describe();
         $depot = $this->supply->wheat();
         $history = $this->history->daily($periodDays);
+        $rent = $this->leases->rentTerms();
+        $rentMilliTGPerBatch = $batchesPerRentTerm === null ? null
+            : intdiv($rent['costTG'] * 1000 + $batchesPerRentTerm - 1, $batchesPerRentTerm);
+        $scenarioInputsProvided = $rentMilliTGPerBatch !== null
+            && $toolCostTGPerBatch !== null && $laborCostTGPerBatch !== null;
+        $scenarioCostMilliTG = $scenarioInputsProvided
+            ? $recipe['costTG'] * 1000 + $rentMilliTGPerBatch
+                + $toolCostTGPerBatch * 1000 + $laborCostTGPerBatch * 1000
+            : null;
 
         $fillCount = 0;
         $volume = 0;
@@ -60,6 +78,8 @@ class WheatMarketCalibration
                 'marketFeeTG' => $marketFee,
                 'sellerNetTG' => $net,
                 'afterRecipeCostTG' => $net === null ? null : $net - $recipe['costTG'],
+                'afterScenarioCostMilliTG' => $net === null || $scenarioCostMilliTG === null
+                    ? null : $net * 1000 - $scenarioCostMilliTG,
             ];
         }
 
@@ -69,6 +89,20 @@ class WheatMarketCalibration
             'fromDate' => $history['fromDate'],
             'throughDate' => $history['throughDate'],
             'recipe' => $recipe,
+            'costScenario' => [
+                'recipeChargeTG' => $recipe['costTG'],
+                'seedCostTG' => $recipe['inputCostTG'],
+                'operationsChargeTG' => $recipe['ownedStartCostTG'],
+                'landRentTGPerTerm' => $rent['costTG'],
+                'landRentDaysPerTerm' => $rent['days'],
+                'batchesPerRentTerm' => $batchesPerRentTerm,
+                'landRentMilliTGPerBatch' => $rentMilliTGPerBatch,
+                'toolCostTGPerBatch' => $toolCostTGPerBatch,
+                'laborCostTGPerBatch' => $laborCostTGPerBatch,
+                'scenarioCostMilliTGPerBatch' => $scenarioCostMilliTG,
+                'scenarioInputsProvided' => $scenarioInputsProvided,
+                'stillUnpriced' => ['utilities', 'transport', 'storage', 'spoilage', 'unsold stock'],
+            ],
             'marketRulesVersion' => $rules['rulesVersion'],
             'saleTaxBps' => $rules['saleTaxBps'],
             'marketFeeBps' => $rules['marketFeeBps'],
