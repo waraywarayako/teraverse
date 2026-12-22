@@ -4,6 +4,7 @@ use App\Economy\MarketService;
 use App\Economy\NpcSupplyService;
 use App\Economy\StarterPlotLease;
 use App\Economy\WheatProductionService;
+use App\Economy\WheatSeedRestock;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 
@@ -38,6 +39,9 @@ try {
             }
             echo json_encode(['id' => 0, 'status' => 'seed-exhausted']);
         }
+    } elseif ($operation === 'seed-restock') {
+        $event = app(WheatSeedRestock::class)->restock((int) $quantity, $requestKey, 'Local stock transfer');
+        echo json_encode(['id' => $event->id, 'status' => 'restocked']);
     } elseif ($operation === 'lease-renew') {
         $renewal = app(StarterPlotLease::class)->renew($user, $requestKey);
         echo json_encode(['id' => $renewal->id, 'status' => 'renewed']);

@@ -258,6 +258,25 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
+    public function test_concurrent_duplicate_seed_restock_moves_finite_stock_once(): void
+    {
+        $operator = User::factory()->create();
+        $requestKey = 'seed-race-'.bin2hex(random_bytes(4));
+
+        $events = $this->runConcurrentBuys([
+            [$operator, $requestKey, 0, 500],
+            [$operator, $requestKey, 0, 500],
+        ], 'seed-restock');
+
+        $this->assertSame($events[0]['id'], $events[1]['id']);
+        $this->assertDatabaseCount('seed_restock_events', 1);
+        $this->assertDatabaseHas('seed_stock_reserves', ['remaining_quantity' => 999_500]);
+        $seedProductId = DB::table('market_products')->where('code', 'wheat-seed')->value('id');
+        $this->assertDatabaseHas('npc_supplies', [
+            'product_id' => $seedProductId, 'available_quantity' => 100_500,
+        ]);
+    }
+
     public function test_concurrent_duplicate_lease_renewal_charges_virtual_tg_once(): void
     {
         $farmer = User::factory()->create();
@@ -281,7 +300,7 @@ class MySqlMarketConcurrencyTest extends TestCase
 
     public function test_capacity_migration_backfills_existing_open_buy_orders(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 19, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 20, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
 
         $buyer = User::factory()->create();

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — finite local wheat seed restock
+
+- Added a 1,000,000-unit reserve behind the existing wheat-seed depot. A local-only operator command can move at most 100,000 units per request into a depot capped at 200,000, with an exact idempotency key, reason, rules version and durable after-balances. A read-only command reconciles reserve, depot, restock and production consumption totals. No automatic or production administrator restock path is enabled.
+
 ## Unreleased — finite wheat seed input
 
 - New wheat jobs atomically consume one unit from a finite 100,000-unit system seed depot. The existing 50 simulated TG charge now includes 5 TG for that seed and 45 TG for operations, with separate ledger destinations and job provenance. Exhaustion blocks new jobs without a charge; old jobs can still finish. The local tester and API show remaining seed stock and recipe input. There is no automatic restock or player seed trade yet.

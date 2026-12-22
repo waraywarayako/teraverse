@@ -8,6 +8,7 @@ use App\Economy\WheatMarketMonitor;
 use App\Economy\WheatMarketRules;
 use App\Economy\WheatProductionService;
 use App\Economy\WheatProductionStatus;
+use App\Economy\WheatSeedRestock;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -47,6 +48,39 @@ Artisan::command('production:status', function () {
 
     return 0;
 })->purpose('Report wheat production backlog without settling jobs');
+
+Artisan::command('production:seed-status', function () {
+    $this->line(json_encode(app(WheatSeedRestock::class)->status(), JSON_THROW_ON_ERROR));
+
+    return 0;
+})->purpose('Report finite wheat seed reserve and depot balances read-only');
+
+Artisan::command('production:restock-seeds {quantity} {requestKey} {--reason=}', function () {
+    $quantity = filter_var($this->argument('quantity'), FILTER_VALIDATE_INT);
+    if ($quantity === false) {
+        $this->error('Quantity must be an integer.');
+
+        return 1;
+    }
+    try {
+        $event = app(WheatSeedRestock::class)->restock(
+            $quantity, $this->argument('requestKey'), $this->option('reason'),
+        );
+    } catch (RuntimeException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+    $this->line(json_encode([
+        'restockId' => (int) $event->id,
+        'quantity' => (int) $event->quantity,
+        'reserveRemaining' => (int) $event->reserve_after,
+        'depotAvailable' => (int) $event->depot_after,
+        'rulesVersion' => $event->rules_version,
+    ], JSON_THROW_ON_ERROR));
+
+    return 0;
+})->purpose('Move finite seed reserve stock to the local development depot');
 
 Schedule::command('market:scan-wheat --days=7')->hourly()->withoutOverlapping(10);
 

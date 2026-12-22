@@ -1,5 +1,7 @@
 # Architecture and migration path
 
+The seed depot has a separate finite reserve initialized to 1,000,000 units. A local-only operator command moves bounded quantities from that reserve to the depot inside one locked transaction and records a reasoned, versioned event with after-balances; duplicate request keys return the same event. A read-only status command reconciles initial reserve/depot units against restock events and recorded production consumption. No scheduler, player route or production administrator can create seed stock through this path.
+
 ## Verified slice
 
 The economic sandbox is a Node ES module package with no third-party runtime dependencies. `src/economy.js` holds pure pricing, taxes, order matching and reserve functions. `src/ledger.js` holds the zero-sum TG journal. `src/finance.js` holds an entirely simulated cash treasury. `src/simulation.js` runs reproducible aggregate cohorts with a seeded random generator. `src/server.js` serves a loopback-only dashboard and simulation API; `src/cli.js` exports JSON/CSV. Configuration is validated in `src/config.js` and included in every run's metadata. The browser never settles TG.
