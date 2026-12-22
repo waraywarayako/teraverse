@@ -30,6 +30,9 @@ class WheatProductionApiTest extends TestCase
             ->assertJsonPath('wheatInventory.quantity', 0)
             ->assertJsonPath('wheatInventory.capacity', 1_000_000);
         $this->assertCount(2, $state->json('workers'));
+        $this->assertCount(2, $state->json('equipment'));
+        $this->assertSame('hand-hoe', $state->json('equipment.0.code'));
+        $this->assertSame('usable', $state->json('equipment.0.state'));
         $this->assertSame('idle', $state->json('workers.0.state'));
         $workerId = $state->json('workers.0.id');
 
@@ -40,6 +43,7 @@ class WheatProductionApiTest extends TestCase
             ->assertJsonPath('job.outputQuantity', 100)
             ->assertJsonPath('job.costTG', 50);
         $jobId = $started->json('job.id');
+        $this->assertSame($state->json('equipment.0.id'), $started->json('job.equipmentId'));
         $this->assertSame('2026-12-20 10:10:00', $started->json('job.readyAt'));
         $farmer = User::where('email', 'farmer@example.com')->firstOrFail();
         $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
@@ -62,6 +66,45 @@ class WheatProductionApiTest extends TestCase
         $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
         $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'idle']);
         $this->assertDatabaseCount('production_jobs', 1);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_each_worker_requires_its_own_usable_starter_tool_and_existing_job_can_finish(): void
+    {
+        $token = $this->register('equipped-farmer@example.com');
+        $farmer = User::where('email', 'equipped-farmer@example.com')->firstOrFail();
+        $workers = DB::table('production_workers')->where('owner_user_id', $farmer->id)
+            ->orderBy('starter_slot')->pluck('id');
+        $tools = DB::table('player_equipment')->where('owner_user_id', $farmer->id)
+            ->orderBy('starter_slot')->pluck('id');
+        $this->assertCount(2, $tools);
+
+        DB::table('player_equipment')->where('id', $tools[1])->update(['state' => 'unusable']);
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workers[1], 'requestKey' => 'no-usable-tool-001',
+        ])->assertStatus(409)->assertJsonPath('message', 'A usable starter hand hoe is required for this worker.');
+        $this->assertDatabaseCount('production_jobs', 0);
+        $this->assertDatabaseHas('production_workers', ['id' => $workers[1], 'state' => 'idle']);
+        $this->assertSame(100_000, app(TerraGoldLedger::class)->starterBalance($farmer));
+
+        Auth::forgetGuards();
+        $first = $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workers[0], 'requestKey' => 'equipped-job-001',
+        ])->assertOk()->assertJsonPath('job.equipmentId', $tools[0]);
+        DB::table('player_equipment')->where('id', $tools[1])->update(['state' => 'usable']);
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workers[1], 'requestKey' => 'equipped-job-002',
+        ])->assertOk()->assertJsonPath('job.equipmentId', $tools[1]);
+        $this->assertSame(99_900, app(TerraGoldLedger::class)->starterBalance($farmer));
+
+        DB::table('player_equipment')->where('id', $tools[0])->update(['state' => 'unusable']);
+        $this->travel(10)->minutes();
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs/'.$first->json('job.id').'/complete')
+            ->assertOk()->assertJsonPath('job.equipmentId', $tools[0]);
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 

@@ -60,6 +60,8 @@ class BrowserAuthController extends Controller
             'recipe' => $user === null ? null : $this->production->recipe(),
             'workers' => $user === null ? [] : DB::table('production_workers')
                 ->where('owner_user_id', $user->id)->orderBy('starter_slot')->get()->all(),
+            'equipmentBySlot' => $user === null ? [] : DB::table('player_equipment')
+                ->where('owner_user_id', $user->id)->get()->keyBy('starter_slot')->all(),
             'jobs' => $jobs,
             'walletEntries' => $user === null ? [] : $this->ledger->recentEntries($user),
             'offlineReport' => $user === null ? null : $this->offlineReport->unseen($user),

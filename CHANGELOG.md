@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — starter hand tools for wheat jobs
+
+- Grant one basic hand hoe per starter worker, including a migration backfill for existing workers. The server requires the matching usable tool before charging for a new wheat job and records its ID. The API and local `/play` tester show tool state; older jobs retain null equipment provenance. Tool wear, repairs, material inputs and real payments are not enabled.
+
 ## Unreleased — server-backed starter farm view
 
 - Added bounded pan controls and server-validated camera centers to the local starter farm view. Selecting a tile now shows scoped lease details or labels empty ground as decorative; workers stay aligned with their saved farm while the camera moves.

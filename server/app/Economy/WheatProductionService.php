@@ -26,6 +26,14 @@ class WheatProductionService
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            DB::table('player_equipment')->insertOrIgnore([
+                'owner_user_id' => $user->id,
+                'starter_slot' => $slot,
+                'code' => 'hand-hoe',
+                'state' => 'usable',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
     }
 
@@ -74,6 +82,14 @@ class WheatProductionService
                     throw new RuntimeException('Worker is already busy.');
                 }
 
+                $equipment = DB::table('player_equipment')
+                    ->where('owner_user_id', $user->id)
+                    ->where('starter_slot', $worker->starter_slot)
+                    ->lockForUpdate()->first();
+                if ($equipment === null || $equipment->code !== 'hand-hoe' || $equipment->state !== 'usable') {
+                    throw new RuntimeException('A usable starter hand hoe is required for this worker.');
+                }
+
                 $plot = DB::table('plot_leases as lease')->join('plots as plot', 'plot.id', '=', 'lease.plot_id')
                     ->where('lease.owner_user_id', $user->id)
                     ->where('lease.status', 'active')
@@ -103,6 +119,7 @@ class WheatProductionService
                     'worker_id' => $workerId,
                     'product_id' => $productId,
                     'plot_id' => $plot->id,
+                    'equipment_id' => $equipment->id,
                     'recipe_key' => $recipe['recipeKey'],
                     'request_key' => $requestKey,
                     'output_quantity' => $recipe['outputQuantity'],

@@ -35,6 +35,14 @@ class ProductionController extends Controller
             ])->all();
         $jobs = DB::table('production_jobs')->where('owner_user_id', $user->id)
             ->orderByDesc('id')->limit(20)->get()->map(fn (object $job): array => $this->publicJob($job))->all();
+        $equipment = DB::table('player_equipment')->where('owner_user_id', $user->id)
+            ->orderBy('starter_slot')->get(['id', 'starter_slot', 'code', 'state'])
+            ->map(fn (object $item): array => [
+                'id' => (int) $item->id,
+                'starterSlot' => (int) $item->starter_slot,
+                'code' => $item->code,
+                'state' => $item->state,
+            ])->all();
         $wheatProductId = DB::table('market_products')->where('code', 'wheat')->value('id');
         $inventory = DB::table('player_inventory')->where('owner_user_id', $user->id)
             ->where('product_id', $wheatProductId)->first();
@@ -42,6 +50,7 @@ class ProductionController extends Controller
         return response()->json([
             'recipe' => $this->production->recipe(),
             'workers' => $workers,
+            'equipment' => $equipment,
             'jobs' => $jobs,
             'wheatInventory' => [
                 'quantity' => (int) ($inventory->quantity ?? 0),
@@ -112,6 +121,7 @@ class ProductionController extends Controller
             'Wheat inventory capacity exceeded.',
             'An active owned farmland lease is required.',
             'Farmland rent is overdue; renew the lease to start a job.',
+            'A usable starter hand hoe is required for this worker.',
         ], true)) {
             return response()->json(['message' => $exception->getMessage()], 409);
         }
@@ -119,13 +129,14 @@ class ProductionController extends Controller
         throw $exception;
     }
 
-    /** @return array{id: int, workerId: int, plotId: ?int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
+    /** @return array{id: int, workerId: int, plotId: ?int, equipmentId: ?int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
     private function publicJob(object $job): array
     {
         return [
             'id' => (int) $job->id,
             'workerId' => (int) $job->worker_id,
             'plotId' => $job->plot_id === null ? null : (int) $job->plot_id,
+            'equipmentId' => $job->equipment_id === null ? null : (int) $job->equipment_id,
             'recipeKey' => $job->recipe_key,
             'status' => $job->status,
             'costTG' => (int) $job->cost_tg,

@@ -141,9 +141,10 @@
                     <h2 id="workers-heading">Grow wheat</h2>
                     <p>One job costs {{ $recipe['costTG'] }} TG and produces {{ $recipe['outputQuantity'] }} wheat after {{ $recipe['durationMinutes'] }} minutes.</p>
                     @foreach ($workers as $worker)
+                        @php($tool = $equipmentBySlot[$worker->starter_slot] ?? null)
                         <div class="row">
-                            <strong>Worker {{ $worker->starter_slot }}</strong> — {{ $worker->state }}
-                            @if ($worker->state === 'idle')
+                            <strong>Worker {{ $worker->starter_slot }}</strong> — {{ $worker->state }}; hand hoe: {{ $tool?->state ?? 'missing' }}
+                            @if ($worker->state === 'idle' && $tool?->code === 'hand-hoe' && $tool?->state === 'usable')
                                 <form method="post" action="{{ route('play.production.start') }}">
                                     @csrf
                                     <input type="hidden" name="workerId" value="{{ $worker->id }}">
