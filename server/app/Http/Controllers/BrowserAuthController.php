@@ -57,6 +57,7 @@ class BrowserAuthController extends Controller
             'reservedTG' => $user === null ? 0 : $this->ledger->reservedStarterBalance($user),
             'wheatQuantity' => (int) ($inventory->quantity ?? 0),
             'supply' => $user === null ? null : $this->supply->wheat(),
+            'wheatSeedSupply' => $user === null ? null : $this->supply->wheatSeeds(),
             'recipe' => $user === null ? null : $this->production->recipe(),
             'workers' => $user === null ? [] : DB::table('production_workers')
                 ->where('owner_user_id', $user->id)->orderBy('starter_slot')->get()->all(),

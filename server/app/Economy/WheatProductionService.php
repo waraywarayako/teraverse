@@ -37,16 +37,20 @@ class WheatProductionService
         }
     }
 
-    /** @return array{recipeKey: string, outputQuantity: int, costTG: int, durationMinutes: int, rulesVersion: string} */
+    /** @return array{recipeKey: string, outputQuantity: int, costTG: int, durationMinutes: int, inputProduct: string, inputQuantity: int, inputCostTG: int, rulesVersion: string} */
     public function recipe(): array
     {
         $costTG = config('game.wheat_production_cost_tg');
         $output = config('game.wheat_production_output');
         $minutes = config('game.wheat_production_minutes');
+        $seedUnits = config('game.wheat_seed_input_units');
+        $seedCostTG = config('game.wheat_seed_cost_tg');
         $rulesVersion = config('game.wheat_production_rules_version');
         if (! is_int($costTG) || $costTG < 1 || $costTG > 1_000_000
             || ! is_int($output) || $output < 1 || $output > 1_000_000
             || ! is_int($minutes) || $minutes < 1 || $minutes > 1440
+            || ! is_int($seedUnits) || $seedUnits < 1 || $seedUnits > 1000
+            || ! is_int($seedCostTG) || $seedCostTG < 1 || $seedCostTG >= $costTG
             || ! is_string($rulesVersion) || $rulesVersion === '') {
             throw new RuntimeException('Invalid wheat production rules.');
         }
@@ -56,6 +60,9 @@ class WheatProductionService
             'outputQuantity' => $output,
             'costTG' => $costTG,
             'durationMinutes' => $minutes,
+            'inputProduct' => 'wheat-seed',
+            'inputQuantity' => $seedUnits,
+            'inputCostTG' => $seedCostTG,
             'rulesVersion' => $rulesVersion,
         ];
     }
@@ -106,10 +113,23 @@ class WheatProductionService
                     throw new RuntimeException('Farmland rent is overdue; renew the lease to start a job.');
                 }
 
+                $seedSupply = DB::table('npc_supplies as supply')
+                    ->join('market_products as product', 'product.id', '=', 'supply.product_id')
+                    ->where('product.code', $recipe['inputProduct'])
+                    ->lockForUpdate()->first(['supply.id', 'supply.product_id',
+                        'supply.available_quantity', 'supply.unit_price_tg']);
+                if ($seedSupply === null || (int) $seedSupply->available_quantity < $recipe['inputQuantity']) {
+                    throw new RuntimeException('NPC wheat seed stock is exhausted.');
+                }
+                if ((int) $seedSupply->unit_price_tg * $recipe['inputQuantity'] !== $recipe['inputCostTG']) {
+                    throw new RuntimeException('Wheat seed price does not match the published recipe.');
+                }
+
                 $productId = DB::table('market_products')->where('code', 'wheat')->value('id');
                 $free = DB::table('tg_accounts')->where('account_key', 'player:'.$user->id.':starter')->first();
                 $operations = DB::table('tg_accounts')->where('account_key', 'system:wheat-production:starter')->first();
-                if ($productId === null || $free === null || $operations === null) {
+                $seedAccount = DB::table('tg_accounts')->where('account_key', 'system:npc-wheat-seed:starter')->first();
+                if ($productId === null || $free === null || $operations === null || $seedAccount === null) {
                     throw new RuntimeException('Wheat production accounts are missing.');
                 }
 
@@ -120,6 +140,9 @@ class WheatProductionService
                     'product_id' => $productId,
                     'plot_id' => $plot->id,
                     'equipment_id' => $equipment->id,
+                    'input_product_id' => $seedSupply->product_id,
+                    'input_quantity' => $recipe['inputQuantity'],
+                    'input_cost_tg' => $recipe['inputCostTG'],
                     'recipe_key' => $recipe['recipeKey'],
                     'request_key' => $requestKey,
                     'output_quantity' => $recipe['outputQuantity'],
@@ -134,11 +157,16 @@ class WheatProductionService
                 ]);
                 $this->ledger->post('production:job:'.$jobId, 'wheat-production-cost', [
                     $free->id => -$recipe['costTG'],
-                    $operations->id => $recipe['costTG'],
+                    $operations->id => $recipe['costTG'] - $recipe['inputCostTG'],
+                    $seedAccount->id => $recipe['inputCostTG'],
                 ], $recipe['rulesVersion']);
+                $updatedSeedSupply = DB::table('npc_supplies')->where('id', $seedSupply->id)
+                    ->where('available_quantity', $seedSupply->available_quantity)
+                    ->update(['available_quantity' => (int) $seedSupply->available_quantity - $recipe['inputQuantity'],
+                        'updated_at' => now()]);
                 $updated = DB::table('production_workers')->where('id', $workerId)
                     ->where('state', 'idle')->update(['state' => 'busy', 'updated_at' => now()]);
-                if ($updated !== 1) {
+                if ($updatedSeedSupply !== 1 || $updated !== 1) {
                     throw new RuntimeException('Worker changed during production start.');
                 }
 

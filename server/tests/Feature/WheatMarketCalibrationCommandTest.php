@@ -23,8 +23,12 @@ class WheatMarketCalibrationCommandTest extends TestCase
         $this->assertSame(30, $report['periodDays']);
         $this->assertSame('market-3', $report['marketRulesVersion']);
         $this->assertSame(['recipeKey' => 'grow-wheat', 'outputQuantity' => 100,
-            'costTG' => 50, 'durationMinutes' => 10, 'rulesVersion' => 'wheat-production-1'], $report['recipe']);
+            'costTG' => 50, 'durationMinutes' => 10, 'inputProduct' => 'wheat-seed',
+            'inputQuantity' => 1, 'inputCostTG' => 5,
+            'rulesVersion' => 'wheat-production-2'], $report['recipe']);
         $this->assertSame(10, $report['depot']['unitPriceTG']);
+        $this->assertSame(100_000, $report['seedDepot']['availableQuantity']);
+        $this->assertSame(5, $report['seedDepot']['unitPriceTG']);
         $this->assertSame(0, $report['observedFills']['fillCount']);
         $this->assertNull($report['observedFills']['weightedUnitPriceTG']);
         $this->assertCount(3, $report['batchQuotes']);

@@ -73,6 +73,7 @@ class WheatMarketCalibration
             'saleTaxBps' => $rules['saleTaxBps'],
             'marketFeeBps' => $rules['marketFeeBps'],
             'depot' => $depot,
+            'seedDepot' => $this->supply->wheatSeeds(),
             'observedFills' => [
                 'fillCount' => $fillCount,
                 'volume' => $volume,

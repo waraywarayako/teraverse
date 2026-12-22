@@ -28,6 +28,16 @@ try {
     if ($operation === 'production-complete') {
         $job = app(WheatProductionService::class)->complete($user, (int) $unitPriceTG);
         echo json_encode(['id' => $job->id, 'status' => $job->status]);
+    } elseif ($operation === 'production-start-seed') {
+        try {
+            $job = app(WheatProductionService::class)->start($user, (int) $unitPriceTG, $requestKey);
+            echo json_encode(['id' => $job->id, 'status' => 'started']);
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() !== 'NPC wheat seed stock is exhausted.') {
+                throw $exception;
+            }
+            echo json_encode(['id' => 0, 'status' => 'seed-exhausted']);
+        }
     } elseif ($operation === 'lease-renew') {
         $renewal = app(StarterPlotLease::class)->renew($user, $requestKey);
         echo json_encode(['id' => $renewal->id, 'status' => 'renewed']);

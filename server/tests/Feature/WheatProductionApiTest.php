@@ -27,6 +27,10 @@ class WheatProductionApiTest extends TestCase
             ->assertJsonPath('recipe.costTG', 50)
             ->assertJsonPath('recipe.outputQuantity', 100)
             ->assertJsonPath('recipe.durationMinutes', 10)
+            ->assertJsonPath('recipe.inputProduct', 'wheat-seed')
+            ->assertJsonPath('recipe.inputQuantity', 1)
+            ->assertJsonPath('recipe.inputCostTG', 5)
+            ->assertJsonPath('wheatSeedSupply.availableQuantity', 100_000)
             ->assertJsonPath('wheatInventory.quantity', 0)
             ->assertJsonPath('wheatInventory.capacity', 1_000_000);
         $this->assertCount(2, $state->json('workers'));
@@ -47,7 +51,14 @@ class WheatProductionApiTest extends TestCase
         $this->assertSame('2026-12-20 10:10:00', $started->json('job.readyAt'));
         $farmer = User::where('email', 'farmer@example.com')->firstOrFail();
         $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
-        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 50]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 45]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:npc-wheat-seed:starter', 'balance_tg' => 5]);
+        $seedProductId = DB::table('market_products')->where('code', 'wheat-seed')->value('id');
+        $this->assertDatabaseHas('production_jobs', [
+            'id' => $jobId, 'input_product_id' => $seedProductId,
+            'input_quantity' => 1, 'input_cost_tg' => 5,
+        ]);
+        $this->assertDatabaseHas('npc_supplies', ['product_id' => $seedProductId, 'available_quantity' => 99_999]);
         $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'busy']);
 
         Auth::forgetGuards();
@@ -98,6 +109,8 @@ class WheatProductionApiTest extends TestCase
             'workerId' => $workers[1], 'requestKey' => 'equipped-job-002',
         ])->assertOk()->assertJsonPath('job.equipmentId', $tools[1]);
         $this->assertSame(99_900, app(TerraGoldLedger::class)->starterBalance($farmer));
+        $seedProductId = DB::table('market_products')->where('code', 'wheat-seed')->value('id');
+        $this->assertDatabaseHas('npc_supplies', ['product_id' => $seedProductId, 'available_quantity' => 99_998]);
 
         DB::table('player_equipment')->where('id', $tools[0])->update(['state' => 'unusable']);
         $this->travel(10)->minutes();
@@ -105,6 +118,38 @@ class WheatProductionApiTest extends TestCase
         $this->withToken($token)->postJson('/api/production/jobs/'.$first->json('job.id').'/complete')
             ->assertOk()->assertJsonPath('job.equipmentId', $tools[0]);
         $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_exhausted_seed_stock_rejects_a_job_without_spending_tg(): void
+    {
+        $token = $this->register('seed-stock-farmer@example.com');
+        $farmer = User::where('email', 'seed-stock-farmer@example.com')->firstOrFail();
+        $workerId = DB::table('production_workers')->where('owner_user_id', $farmer->id)->value('id');
+        $seedProductId = DB::table('market_products')->where('code', 'wheat-seed')->value('id');
+        DB::table('npc_supplies')->where('product_id', $seedProductId)->update(['available_quantity' => 0]);
+
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'no-seed-stock-001',
+        ])->assertStatus(409)->assertJsonPath('message', 'NPC wheat seed stock is exhausted.');
+        $this->assertDatabaseCount('production_jobs', 0);
+        $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'idle']);
+        $this->assertSame(100_000, app(TerraGoldLedger::class)->starterBalance($farmer));
+
+        DB::table('npc_supplies')->where('product_id', $seedProductId)->update(['available_quantity' => 1]);
+        Auth::forgetGuards();
+        $started = $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'seed-stock-job-001',
+        ])->assertOk()->assertJsonPath('job.inputQuantity', 1)->assertJsonPath('job.inputCostTG', 5);
+        $this->assertDatabaseHas('npc_supplies', ['product_id' => $seedProductId, 'available_quantity' => 0]);
+        $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'seed-stock-job-001',
+        ])->assertOk()->assertJsonPath('job.id', $started->json('job.id'));
+        $this->assertDatabaseHas('npc_supplies', ['product_id' => $seedProductId, 'available_quantity' => 0]);
+        $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 

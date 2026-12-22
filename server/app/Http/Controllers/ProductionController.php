@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Economy\NpcSupplyService;
 use App\Economy\WheatInventoryCapacity;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -16,6 +17,7 @@ class ProductionController extends Controller
     public function __construct(
         private readonly WheatProductionService $production,
         private readonly WheatInventoryCapacity $capacity,
+        private readonly NpcSupplyService $supply,
     ) {}
 
     public function state(Request $request): JsonResponse
@@ -49,6 +51,7 @@ class ProductionController extends Controller
 
         return response()->json([
             'recipe' => $this->production->recipe(),
+            'wheatSeedSupply' => $this->supply->wheatSeeds(),
             'workers' => $workers,
             'equipment' => $equipment,
             'jobs' => $jobs,
@@ -122,6 +125,7 @@ class ProductionController extends Controller
             'An active owned farmland lease is required.',
             'Farmland rent is overdue; renew the lease to start a job.',
             'A usable starter hand hoe is required for this worker.',
+            'NPC wheat seed stock is exhausted.',
         ], true)) {
             return response()->json(['message' => $exception->getMessage()], 409);
         }
@@ -129,7 +133,7 @@ class ProductionController extends Controller
         throw $exception;
     }
 
-    /** @return array{id: int, workerId: int, plotId: ?int, equipmentId: ?int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
+    /** @return array{id: int, workerId: int, plotId: ?int, equipmentId: ?int, inputProductId: ?int, inputQuantity: ?int, inputCostTG: ?int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
     private function publicJob(object $job): array
     {
         return [
@@ -137,6 +141,9 @@ class ProductionController extends Controller
             'workerId' => (int) $job->worker_id,
             'plotId' => $job->plot_id === null ? null : (int) $job->plot_id,
             'equipmentId' => $job->equipment_id === null ? null : (int) $job->equipment_id,
+            'inputProductId' => $job->input_product_id === null ? null : (int) $job->input_product_id,
+            'inputQuantity' => $job->input_quantity === null ? null : (int) $job->input_quantity,
+            'inputCostTG' => $job->input_cost_tg === null ? null : (int) $job->input_cost_tg,
             'recipeKey' => $job->recipe_key,
             'status' => $job->status,
             'costTG' => (int) $job->cost_tg,

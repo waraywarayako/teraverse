@@ -64,6 +64,7 @@ class BrowserEconomyController extends Controller
                 'An active owned farmland lease is required.',
                 'Farmland rent is overdue; renew the lease to start a job.',
                 'A usable starter hand hoe is required for this worker.',
+                'NPC wheat seed stock is exhausted.',
             ]);
         }
 

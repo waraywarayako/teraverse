@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — finite wheat seed input
+
+- New wheat jobs atomically consume one unit from a finite 100,000-unit system seed depot. The existing 50 simulated TG charge now includes 5 TG for that seed and 45 TG for operations, with separate ledger destinations and job provenance. Exhaustion blocks new jobs without a charge; old jobs can still finish. The local tester and API show remaining seed stock and recipe input. There is no automatic restock or player seed trade yet.
+
 ## Unreleased — starter hand tools for wheat jobs
 
 - Grant one basic hand hoe per starter worker, including a migration backfill for existing workers. The server requires the matching usable tool before charging for a new wheat job and records its ID. The API and local `/play` tester show tool state; older jobs retain null equipment provenance. Tool wear, repairs, material inputs and real payments are not enabled.

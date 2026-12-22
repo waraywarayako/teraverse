@@ -27,7 +27,8 @@ class BrowserEconomyTest extends TestCase
         $this->actingAs($player, 'web');
 
         $this->get('/play')->assertOk()->assertSee('Buy wheat')->assertSee('Start wheat job')
-            ->assertSee('hand hoe: usable')->assertSee('100,000');
+            ->assertSee('hand hoe: usable')->assertSee('wheat seed units remain')
+            ->assertSee('100,000');
         $purchase = ['quantity' => 5, 'requestKey' => 'browser-buy-0001'];
         $this->post('/play/supply/wheat/purchase', $purchase)->assertRedirect('/play');
         $this->post('/play/supply/wheat/purchase', $purchase)->assertRedirect('/play');

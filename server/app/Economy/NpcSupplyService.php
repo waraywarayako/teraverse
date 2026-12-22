@@ -17,12 +17,25 @@ class NpcSupplyService
     /** @return array{product: string, availableQuantity: int, unitPriceTG: int} */
     public function wheat(): array
     {
+        return $this->supplyFor('wheat');
+    }
+
+    /** @return array{product: string, availableQuantity: int, unitPriceTG: int} */
+    public function wheatSeeds(): array
+    {
+        return $this->supplyFor('wheat-seed');
+    }
+
+    /** @return array{product: string, availableQuantity: int, unitPriceTG: int} */
+    private function supplyFor(string $code): array
+    {
         $supply = DB::table('npc_supplies as supply')
             ->join('market_products as product', 'product.id', '=', 'supply.product_id')
-            ->where('product.code', 'wheat')
+            ->where('product.code', $code)
             ->first(['product.code', 'supply.available_quantity', 'supply.unit_price_tg']);
         if ($supply === null) {
-            throw new RuntimeException('NPC wheat supply is unavailable.');
+            throw new RuntimeException($code === 'wheat'
+                ? 'NPC wheat supply is unavailable.' : 'NPC wheat seed supply is unavailable.');
         }
 
         return [
