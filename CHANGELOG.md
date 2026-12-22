@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — server-backed starter farm view
+
+- Added a bounded, owner-scoped local `/play/world` snapshot and a lightweight 2D canvas showing the saved starter plot, nearby lease occupancy and the player's two workers.
+- Worker walking, working, ready, storage-wait and short carrying visuals derive from persisted job timestamps and state. The browser never settles jobs, stock or TG.
+
 ## Unreleased — starter farmland lease foundation
 
 - Allocated one distinct farmland coordinate and initial seven-day rent-free lease record atomically with player registration; backfilled existing accounts in the additive migration.

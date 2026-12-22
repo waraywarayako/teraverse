@@ -6,7 +6,7 @@
     <title>TerraVerse local play test</title>
     <style>
         :root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; background: #f3f5ef; color: #172a24; }
-        body { max-width: 860px; margin: 0 auto; padding: 2rem 1rem; }
+        body { max-width: 980px; margin: 0 auto; padding: 2rem 1rem; }
         h1, h2 { line-height: 1.2; }
         .panel { background: white; border: 1px solid #cad6ce; border-radius: 12px; padding: 1.25rem; margin: 1rem 0; }
         .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
@@ -18,6 +18,12 @@
         .success { border: 1px solid #40815f; background: #e8f8ed; padding: .75rem; border-radius: 6px; }
         .muted { color: #465c52; }
         .row { padding: .7rem 0; border-top: 1px solid #e1e9e3; }
+        .world { background: #193b35; color: #f5f5db; }
+        .world h2 { margin-top: 0; }
+        .world canvas { display: block; width: 100%; height: auto; max-width: 840px; margin: auto; border: 2px solid #8cb097; border-radius: 8px; background: #a8c482; image-rendering: pixelated; }
+        .world .muted { color: #d2e4d3; }
+        .world-key { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-top: .8rem; }
+        .world-key span::before { content: ''; display: inline-block; width: .8rem; height: .8rem; margin-right: .4rem; vertical-align: -.05rem; background: var(--key-color); border: 1px solid #d8e8c9; }
     </style>
 </head>
 <body>
@@ -78,6 +84,20 @@
                     <button type="submit">Sign out</button>
                 </form>
             </section>
+
+            @if ($starterPlot !== null)
+                <section class="panel world" aria-labelledby="world-heading">
+                    <h2 id="world-heading">Your starter territory</h2>
+                    <p class="muted">Your farm and workers below reflect saved game state. Their motion illustrates the current server-timed job; the server alone settles wheat and TG.</p>
+                    <canvas id="play-world" width="840" height="560" data-state-url="{{ route('play.world') }}" role="img" aria-label="Top-down view of your starter farmland and workers">Your browser does not support the 2D map canvas.</canvas>
+                    <div class="world-key" aria-label="Map legend">
+                        <span style="--key-color:#d9b76a">Your leased farm</span>
+                        <span style="--key-color:#89b77a">Other leased plots</span>
+                        <span style="--key-color:#aacb91">Decorative ground</span>
+                    </div>
+                    <p id="world-status" class="muted" role="status">Loading workers from the server…</p>
+                </section>
+            @endif
 
             <div class="forms">
                 <section class="panel" aria-labelledby="supply-heading">
@@ -163,5 +183,8 @@
             </section>
         @endif
     </main>
+    @if ($user !== null && $starterPlot !== null)
+        <script type="module" src="{{ asset('play-world.js') }}"></script>
+    @endif
 </body>
 </html>

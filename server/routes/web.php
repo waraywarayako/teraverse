@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BrowserAuthController;
 use App\Http\Controllers\BrowserEconomyController;
+use App\Http\Controllers\BrowserWorldController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -15,6 +16,8 @@ Route::post('/play/login', [BrowserAuthController::class, 'login'])
     ->middleware('throttle:5,1')->name('play.login');
 Route::post('/play/logout', [BrowserAuthController::class, 'logout'])
     ->middleware('auth:web')->name('play.logout');
+Route::get('/play/world', [BrowserWorldController::class, 'show'])
+    ->middleware(['auth:web', 'throttle:30,1'])->name('play.world');
 Route::middleware(['auth:web', 'throttle:10,1'])->group(function (): void {
     Route::post('/play/supply/wheat/purchase', [BrowserEconomyController::class, 'purchaseWheat'])
         ->name('play.supply.purchase');
