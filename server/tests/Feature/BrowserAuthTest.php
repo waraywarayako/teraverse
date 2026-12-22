@@ -41,7 +41,9 @@ class BrowserAuthTest extends TestCase
             'account_key' => 'player:'.$user->id.':starter', 'balance_tg' => 100_000,
         ]);
         $this->assertSame(2, DB::table('production_workers')->where('owner_user_id', $user->id)->count());
+        $this->assertDatabaseHas('plot_leases', ['owner_user_id' => $user->id, 'status' => 'active']);
         $this->get('/play')->assertOk()->assertSee('Browser Player')->assertSee('100,000')
+            ->assertSee('Starter plot')
             ->assertDontSee('Create a test account');
         $this->postJson('/api/production/jobs', [
             'workerId' => DB::table('production_workers')->where('owner_user_id', $user->id)->value('id'),
@@ -93,6 +95,7 @@ class BrowserAuthTest extends TestCase
         ])->assertRedirect()->assertSessionHasErrors('register');
 
         $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('plot_leases', 0);
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->assertGuest('web');
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());

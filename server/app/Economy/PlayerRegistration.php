@@ -11,6 +11,7 @@ class PlayerRegistration
     public function __construct(
         private readonly TerraGoldLedger $ledger,
         private readonly WheatProductionService $production,
+        private readonly StarterPlotLease $plots,
     ) {}
 
     public function register(string $name, string $email, string $password): User
@@ -23,6 +24,7 @@ class PlayerRegistration
             ]);
             $this->ledger->issueStarter($user);
             $this->production->grantStarterWorkers($user);
+            $this->plots->grant($user);
 
             return $user;
         });

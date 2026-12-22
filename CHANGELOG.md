@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — starter farmland lease foundation
+
+- Allocated one distinct farmland coordinate and initial seven-day rent-free lease record atomically with player registration; backfilled existing accounts in the additive migration.
+- Exposed the current player's starter plot on the local `/play` panel and a scoped read API. No rent collection, lease renewal, map rendering or production gate is active yet.
+
 ## Unreleased — durable due-job check history
 
 - Recorded each validated wheat due-job command invocation, its result counts or failure, and exposed the latest run and latest success in the read-only operator status report.

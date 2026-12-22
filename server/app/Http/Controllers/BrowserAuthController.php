@@ -6,6 +6,7 @@ use App\Economy\MarketReviewerRoles;
 use App\Economy\NpcSupplyService;
 use App\Economy\OfflineProductionReport;
 use App\Economy\PlayerRegistration;
+use App\Economy\StarterPlotLease;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -28,6 +29,7 @@ class BrowserAuthController extends Controller
         private readonly NpcSupplyService $supply,
         private readonly WheatProductionService $production,
         private readonly OfflineProductionReport $offlineReport,
+        private readonly StarterPlotLease $plots,
     ) {}
 
     public function index(Request $request): View
@@ -61,6 +63,7 @@ class BrowserAuthController extends Controller
             'jobs' => $jobs,
             'walletEntries' => $user === null ? [] : $this->ledger->recentEntries($user),
             'offlineReport' => $user === null ? null : $this->offlineReport->unseen($user),
+            'starterPlot' => $user === null ? null : $this->plots->forPlayer($user),
             'requestKey' => Str::random(20),
         ]);
     }

@@ -70,6 +70,9 @@
                 <p>Reserved starter TG: <strong>{{ number_format($reservedTG) }}</strong></p>
                 <p>Reward-eligible TG: <strong>0</strong></p>
                 <p>Wheat in inventory: <strong>{{ number_format($wheatQuantity) }}</strong></p>
+                @if ($starterPlot !== null)
+                    <p>Starter plot: <strong>{{ $starterPlot['terrain'] }}</strong> in {{ $starterPlot['territory'] }} at ({{ $starterPlot['x'] }}, {{ $starterPlot['y'] }}). Initial rent-free period through {{ $starterPlot['freeRentUntilUtc'] }} UTC. Rent collection and renewal are not active yet.</p>
+                @endif
                 <form method="post" action="{{ route('play.logout') }}">
                     @csrf
                     <button type="submit">Sign out</button>
