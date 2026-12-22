@@ -1,0 +1,89 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Economy\MarketReviewerRoles;
+use App\Economy\TerraGoldLedger;
+use App\Economy\WheatProductionService;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class BrowserEconomyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_local_browser_can_buy_wheat_and_complete_a_timed_job_once(): void
+    {
+        $player = User::factory()->create();
+        $ledger = app(TerraGoldLedger::class);
+        $ledger->issueStarter($player);
+        app(WheatProductionService::class)->grantStarterWorkers($player);
+        $workerId = DB::table('production_workers')->where('owner_user_id', $player->id)->value('id');
+        $this->actingAs($player, 'web');
+
+        $this->get('/play')->assertOk()->assertSee('Buy wheat')->assertSee('Start wheat job')
+            ->assertSee('100,000');
+        $purchase = ['quantity' => 5, 'requestKey' => 'browser-buy-0001'];
+        $this->post('/play/supply/wheat/purchase', $purchase)->assertRedirect('/play');
+        $this->post('/play/supply/wheat/purchase', $purchase)->assertRedirect('/play');
+        $this->assertDatabaseCount('npc_supply_purchases', 1);
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $player->id, 'quantity' => 5]);
+        $this->assertSame(99_950, $ledger->starterBalance($player));
+
+        $start = ['workerId' => $workerId, 'requestKey' => 'browser-job-0001'];
+        $this->post('/play/production/jobs', $start)->assertRedirect('/play');
+        $this->post('/play/production/jobs', $start)->assertRedirect('/play');
+        $jobId = DB::table('production_jobs')->where('owner_user_id', $player->id)->value('id');
+        $this->assertDatabaseCount('production_jobs', 1);
+        $this->assertSame(99_900, $ledger->starterBalance($player));
+        $this->get('/play')->assertOk()->assertSee('busy')->assertDontSee('Collect wheat');
+        $this->from('/play')->post('/play/production/jobs/'.$jobId.'/complete')
+            ->assertRedirect('/play')->assertSessionHasErrors('action');
+        $this->assertDatabaseHas('production_jobs', ['id' => $jobId, 'status' => 'pending']);
+
+        $this->travel(11)->minutes();
+        $this->get('/play')->assertOk()->assertSee('Collect wheat');
+        $this->post('/play/production/jobs/'.$jobId.'/complete')->assertRedirect('/play');
+        $this->post('/play/production/jobs/'.$jobId.'/complete')->assertRedirect('/play');
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $player->id, 'quantity' => 105]);
+        $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'idle']);
+        $this->assertDatabaseHas('production_jobs', ['id' => $jobId, 'status' => 'completed']);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertTrue($ledger->reconcile());
+        $this->get('/play')->assertOk()->assertSee('105')->assertSee('99,900');
+    }
+
+    public function test_browser_actions_require_a_player_session_and_reject_tampering(): void
+    {
+        $this->post('/play/supply/wheat/purchase', [
+            'quantity' => 1, 'requestKey' => 'guest-buy-0001',
+        ])->assertUnauthorized();
+        $this->assertDatabaseCount('npc_supply_purchases', 0);
+
+        $player = User::factory()->create();
+        $other = User::factory()->create();
+        $ledger = app(TerraGoldLedger::class);
+        $ledger->issueStarter($player);
+        app(WheatProductionService::class)->grantStarterWorkers($other);
+        $otherWorker = DB::table('production_workers')->where('owner_user_id', $other->id)->value('id');
+        $this->actingAs($player, 'web');
+
+        $this->from('/play')->post('/play/supply/wheat/purchase', [
+            'quantity' => 1, 'requestKey' => 'tampered-buy-0001', 'unitPriceTG' => 1,
+        ])->assertRedirect('/play')->assertSessionHasErrors('action');
+        $this->from('/play')->post('/play/production/jobs', [
+            'workerId' => $otherWorker, 'requestKey' => 'other-worker-0001',
+        ])->assertRedirect('/play')->assertSessionHasErrors('action');
+        $this->assertDatabaseCount('npc_supply_purchases', 0);
+        $this->assertDatabaseCount('production_jobs', 0);
+        $this->assertSame(100_000, $ledger->starterBalance($player));
+
+        app(MarketReviewerRoles::class)->grant($player, 'Local admin test grant', MarketReviewerRoles::ROLE_ADMIN);
+        $this->get('/play')->assertForbidden();
+        $this->post('/play/supply/wheat/purchase', [
+            'quantity' => 1, 'requestKey' => 'admin-buy-0001',
+        ])->assertForbidden();
+    }
+}

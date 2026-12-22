@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Economy\MarketReviewerRoles;
+use App\Economy\NpcSupplyService;
 use App\Economy\PlayerRegistration;
 use App\Economy\TerraGoldLedger;
+use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -20,6 +24,8 @@ class BrowserAuthController extends Controller
         private readonly PlayerRegistration $registration,
         private readonly TerraGoldLedger $ledger,
         private readonly MarketReviewerRoles $roles,
+        private readonly NpcSupplyService $supply,
+        private readonly WheatProductionService $production,
     ) {}
 
     public function index(Request $request): View
@@ -29,10 +35,29 @@ class BrowserAuthController extends Controller
         $user = $request->user('web');
         $this->denyRoleAdmin($user);
 
+        $productId = $user === null ? null : DB::table('market_products')->where('code', 'wheat')->value('id');
+        $inventory = $user === null ? null : DB::table('player_inventory')
+            ->where('owner_user_id', $user->id)->where('product_id', $productId)->first();
+        $jobs = $user === null ? [] : DB::table('production_jobs')
+            ->where('owner_user_id', $user->id)->orderByDesc('id')->limit(10)->get()
+            ->map(function (object $job): object {
+                $job->canComplete = $job->status === 'pending'
+                    && now('UTC')->gte(Carbon::parse($job->ready_at, 'UTC'));
+
+                return $job;
+            })->all();
+
         return view('play', [
             'user' => $user,
             'availableTG' => $user === null ? 0 : $this->ledger->starterBalance($user),
             'reservedTG' => $user === null ? 0 : $this->ledger->reservedStarterBalance($user),
+            'wheatQuantity' => (int) ($inventory->quantity ?? 0),
+            'supply' => $user === null ? null : $this->supply->wheat(),
+            'recipe' => $user === null ? null : $this->production->recipe(),
+            'workers' => $user === null ? [] : DB::table('production_workers')
+                ->where('owner_user_id', $user->id)->orderBy('starter_slot')->get()->all(),
+            'jobs' => $jobs,
+            'requestKey' => Str::random(20),
         ]);
     }
 

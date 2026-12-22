@@ -25,7 +25,7 @@ Registration and login are limited to five requests per minute per client. Passw
 
 For local automatic due-job settlement, run `php artisan schedule:work` in a separate terminal while the API is running, or invoke `php artisan production:complete-due` manually. The registered minute schedule checks up to 100 due jobs per run. Full-inventory jobs remain pending and are retried after five minutes. No background scheduler process or Redis queue is installed by setup, so offline progress requires this local process to stay running.
 
-For a first-party browser session test, start Laravel on loopback and open `http://127.0.0.1:8000/play`. Register, confirm 100,000 starter TG, sign out and sign back in. The local/testing-only page uses Laravel's web session and CSRF-protected forms; it never exposes an API token. A market role administrator cannot sign into the test page. The bearer-only API does not accept this session for production mutations. No wheat action form or playable world is on the page yet.
+For a first-party browser economy test, start Laravel on loopback and open `http://127.0.0.1:8000/play`. Register, confirm 100,000 starter TG, buy wheat, start a job with an idle worker and collect output after its server-set ready time; sign out and back in to confirm persistence. The local/testing-only page uses Laravel's web session, CSRF-protected forms and idempotency keys; it never exposes an API token. A market role administrator cannot use the player page. The existing bearer-only API does not accept this session for its production mutations. This is a test panel, not the 2D playable world.
 
 See the root [concept](../docs/TERRAVERSE_GAME_CONCEPT.md), [architecture](../docs/ARCHITECTURE.md), and [progress](../docs/PROGRESS.md).
 

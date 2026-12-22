@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — browser wheat and worker controls
+
+- Added local, CSRF-protected web forms for finite wheat depot purchases and timed wheat job start/completion, backed by the existing server services.
+- Displayed persisted stock, workers, recent jobs and starter TG on the browser test page; API bearer authorization remains separate.
+
 ## Unreleased — local browser session foundation
 
 - Added local-only CSRF-protected registration, login, logout and starter-wallet display at `/play`, sharing the server's capped registration logic without creating a browser bearer token.

@@ -15,7 +15,9 @@
         button { font: inherit; font-weight: 700; color: white; background: #235e45; border: 0; border-radius: 6px; padding: .6rem 1rem; cursor: pointer; }
         button:focus-visible, input:focus-visible { outline: 3px solid #d49b25; outline-offset: 2px; }
         .error { border: 1px solid #a93432; background: #fff0ef; padding: .75rem; border-radius: 6px; }
+        .success { border: 1px solid #40815f; background: #e8f8ed; padding: .75rem; border-radius: 6px; }
         .muted { color: #465c52; }
+        .row { padding: .7rem 0; border-top: 1px solid #e1e9e3; }
     </style>
 </head>
 <body>
@@ -32,6 +34,10 @@
                     @endforeach
                 </ul>
             </div>
+        @endif
+
+        @if (session('status'))
+            <p class="success" role="status">{{ session('status') }}</p>
         @endif
 
         @if ($user === null)
@@ -63,10 +69,62 @@
                 <p>Available starter TG: <strong>{{ number_format($availableTG) }}</strong></p>
                 <p>Reserved starter TG: <strong>{{ number_format($reservedTG) }}</strong></p>
                 <p>Reward-eligible TG: <strong>0</strong></p>
+                <p>Wheat in inventory: <strong>{{ number_format($wheatQuantity) }}</strong></p>
                 <form method="post" action="{{ route('play.logout') }}">
                     @csrf
                     <button type="submit">Sign out</button>
                 </form>
+            </section>
+
+            <div class="forms">
+                <section class="panel" aria-labelledby="supply-heading">
+                    <h2 id="supply-heading">Buy wheat from the finite depot</h2>
+                    <p>{{ number_format($supply['availableQuantity']) }} wheat available at {{ $supply['unitPriceTG'] }} TG each.</p>
+                    @if ($supply['availableQuantity'] > 0)
+                        <form method="post" action="{{ route('play.supply.purchase') }}">
+                            @csrf
+                            <input type="hidden" name="requestKey" value="{{ $requestKey }}">
+                            <label>Quantity <input name="quantity" type="number" min="1" max="{{ min(1000, $supply['availableQuantity']) }}" value="1" required></label>
+                            <button type="submit">Buy wheat</button>
+                        </form>
+                    @else
+                        <p>The depot is out of wheat.</p>
+                    @endif
+                </section>
+                <section class="panel" aria-labelledby="workers-heading">
+                    <h2 id="workers-heading">Grow wheat</h2>
+                    <p>One job costs {{ $recipe['costTG'] }} TG and produces {{ $recipe['outputQuantity'] }} wheat after {{ $recipe['durationMinutes'] }} minutes.</p>
+                    @foreach ($workers as $worker)
+                        <div class="row">
+                            <strong>Worker {{ $worker->starter_slot }}</strong> — {{ $worker->state }}
+                            @if ($worker->state === 'idle')
+                                <form method="post" action="{{ route('play.production.start') }}">
+                                    @csrf
+                                    <input type="hidden" name="workerId" value="{{ $worker->id }}">
+                                    <input type="hidden" name="requestKey" value="{{ $requestKey }}">
+                                    <button type="submit">Start wheat job</button>
+                                </form>
+                            @endif
+                        </div>
+                    @endforeach
+                </section>
+            </div>
+            <section class="panel" aria-labelledby="jobs-heading">
+                <h2 id="jobs-heading">Recent wheat jobs</h2>
+                @forelse ($jobs as $job)
+                    <div class="row">
+                        <strong>Job #{{ $job->id }}</strong> — {{ $job->status }}; ready {{ $job->ready_at }} UTC.
+                        @if ($job->canComplete)
+                            <form method="post" action="{{ route('play.production.complete', $job->id) }}">
+                                @csrf
+                                <button type="submit">Collect wheat</button>
+                            </form>
+                        @endif
+                    </div>
+                @empty
+                    <p>No wheat jobs yet.</p>
+                @endforelse
+                <p class="muted">Refresh this page to see completed jobs. Due jobs can also settle while the local Laravel schedule runner is active.</p>
             </section>
         @endif
     </main>

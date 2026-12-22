@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BrowserAuthController;
+use App\Http\Controllers\BrowserEconomyController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -14,3 +15,11 @@ Route::post('/play/login', [BrowserAuthController::class, 'login'])
     ->middleware('throttle:5,1')->name('play.login');
 Route::post('/play/logout', [BrowserAuthController::class, 'logout'])
     ->middleware('auth:web')->name('play.logout');
+Route::middleware(['auth:web', 'throttle:10,1'])->group(function (): void {
+    Route::post('/play/supply/wheat/purchase', [BrowserEconomyController::class, 'purchaseWheat'])
+        ->name('play.supply.purchase');
+    Route::post('/play/production/jobs', [BrowserEconomyController::class, 'startJob'])
+        ->name('play.production.start');
+    Route::post('/play/production/jobs/{job}/complete', [BrowserEconomyController::class, 'completeJob'])
+        ->whereNumber('job')->name('play.production.complete');
+});
