@@ -2,6 +2,8 @@
 
 namespace App\Economy;
 
+use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class WheatMarketCalibration
@@ -108,6 +110,7 @@ class WheatMarketCalibration
             'marketFeeBps' => $rules['marketFeeBps'],
             'depot' => $depot,
             'seedDepot' => $this->supply->wheatSeeds(),
+            'paidRentActivity' => $this->paidRentActivity($periodDays),
             'observedFills' => [
                 'fillCount' => $fillCount,
                 'volume' => $volume,
@@ -117,6 +120,52 @@ class WheatMarketCalibration
                 'weightedUnitPriceTG' => $weightedPrice,
             ],
             'batchQuotes' => $quotes,
+        ];
+    }
+
+    /** @return array{completedTerms: int, paidRentTG: int, wheatJobsStarted: int, jobsPerTermMilli: ?int, paidRentMilliTGPerJob: ?int, sampleLimit: int, sampleTruncated: bool} */
+    private function paidRentActivity(int $periodDays): array
+    {
+        $sampleLimit = 500;
+        $now = now('UTC');
+        $from = $now->copy()->startOfDay()->subDays($periodDays - 1);
+        $terms = DB::table('plot_lease_renewals as renewal')
+            ->join('plot_leases as lease', function (JoinClause $join): void {
+                $join->on('lease.id', '=', 'renewal.lease_id')
+                    ->on('lease.owner_user_id', '=', 'renewal.owner_user_id');
+            })
+            ->leftJoin('production_jobs as job', function (JoinClause $join): void {
+                $join->on('job.plot_id', '=', 'lease.plot_id')
+                    ->on('job.owner_user_id', '=', 'renewal.owner_user_id')
+                    ->on('job.created_at', '>=', 'renewal.period_start')
+                    ->on('job.created_at', '<', 'renewal.paid_until')
+                    ->where('job.recipe_key', '=', 'grow-wheat');
+            })
+            ->where('renewal.paid_until', '>=', $from)
+            ->where('renewal.paid_until', '<=', $now)
+            ->groupBy('renewal.id', 'renewal.amount_tg', 'renewal.paid_until')
+            ->orderByDesc('renewal.paid_until')->orderByDesc('renewal.id')
+            ->limit($sampleLimit + 1)
+            ->get(['renewal.id', 'renewal.amount_tg', 'renewal.paid_until', DB::raw('COUNT(job.id) as wheat_jobs')]);
+        $sampleTruncated = $terms->count() > $sampleLimit;
+        $paidRentTG = 0;
+        $wheatJobsStarted = 0;
+        foreach ($terms->take($sampleLimit) as $term) {
+            $paidRentTG += (int) $term->amount_tg;
+            $wheatJobsStarted += (int) $term->wheat_jobs;
+        }
+        $completedTerms = min($terms->count(), $sampleLimit);
+
+        return [
+            'completedTerms' => $completedTerms,
+            'paidRentTG' => $paidRentTG,
+            'wheatJobsStarted' => $wheatJobsStarted,
+            'jobsPerTermMilli' => $completedTerms === 0 ? null
+                : intdiv($wheatJobsStarted * 1000, $completedTerms),
+            'paidRentMilliTGPerJob' => $wheatJobsStarted === 0 ? null
+                : intdiv($paidRentTG * 1000 + $wheatJobsStarted - 1, $wheatJobsStarted),
+            'sampleLimit' => $sampleLimit,
+            'sampleTruncated' => $sampleTruncated,
         ];
     }
 }

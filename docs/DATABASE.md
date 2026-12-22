@@ -2,6 +2,8 @@
 
 Local SQLite migrations have run for Laravel users, sessions, cache/jobs, Sanctum personal access tokens, starter TG accounts/transactions/postings, market orders/fills/inventory, finite NPC wheat and wheat-seed supply and timed wheat production jobs. The isolated WAMP MySQL test database also runs these migrations. The starter ledger has an issuer account, one per-user starter account, unique issuance keys and zero-sum postings. Registration and issuance share a database transaction. Registration creates two workers, and the production migration backfills two workers for existing accounts. The market stores wheat, player inventory/reservations, buy/sell orders and fills. Players can buy stock from the finite NPC depot or complete a timed wheat job; there is still no public player order endpoint. The remaining economic schema is a proposal and needs review before implementation.
 
+The read-only paid-rent activity report joins completed `plot_lease_renewals` periods to `production_jobs` by the lease's plot, owner and job start time. Additive indexes on `(paid_until,period_start)` and `(plot_id,created_at)` support that bounded query. It reports only aggregate activity and does not write rent, jobs or TG.
+
 | Module | Main tables and keys | Critical invariant |
 | --- | --- | --- |
 | Identity | `users(id)`, `roles(id)`, `user_roles(user_id,role_id)`, `sessions(id)` | Role checks on server; session rotation and rate limits |

@@ -3,9 +3,13 @@
 namespace Tests\Feature;
 
 use App\Economy\MarketService;
+use App\Economy\PlayerRegistration;
+use App\Economy\StarterPlotLease;
 use App\Economy\TerraGoldLedger;
+use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -29,6 +33,11 @@ class WheatMarketCalibrationCommandTest extends TestCase
         $this->assertSame(10, $report['depot']['unitPriceTG']);
         $this->assertSame(100_000, $report['seedDepot']['availableQuantity']);
         $this->assertSame(5, $report['seedDepot']['unitPriceTG']);
+        $this->assertSame([
+            'completedTerms' => 0, 'paidRentTG' => 0, 'wheatJobsStarted' => 0,
+            'jobsPerTermMilli' => null, 'paidRentMilliTGPerJob' => null,
+            'sampleLimit' => 500, 'sampleTruncated' => false,
+        ], $report['paidRentActivity']);
         $this->assertSame([
             'recipeChargeTG' => 50, 'seedCostTG' => 5, 'operationsChargeTG' => 45,
             'landRentTGPerTerm' => 100, 'landRentDaysPerTerm' => 7,
@@ -118,5 +127,47 @@ class WheatMarketCalibrationCommandTest extends TestCase
         ], $report['batchQuotes'][3]);
         $this->assertSame($postings, DB::table('tg_postings')->count());
         $this->assertTrue($ledger->reconcile());
+    }
+
+    public function test_paid_rent_activity_counts_only_jobs_started_in_completed_paid_terms(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 10:00:00 UTC'));
+        $registration = app(PlayerRegistration::class);
+        $first = $registration->register('First farmer', 'first-rent-activity@example.com', 'a-long-test-password');
+        $second = $registration->register('Second farmer', 'second-rent-activity@example.com', 'a-long-test-password');
+        $workers = DB::table('production_workers')->whereIn('owner_user_id', [$first->id, $second->id])
+            ->orderBy('owner_user_id')->get(['id', 'owner_user_id']);
+        $production = app(WheatProductionService::class);
+        $production->start($second, (int) $workers->firstWhere('owner_user_id', $second->id)->id, 'free-job-001');
+
+        $this->travelTo(Carbon::parse('2026-12-09 10:00:00 UTC'));
+        $leases = app(StarterPlotLease::class);
+        $leases->renew($first, 'first-rent-001');
+        $leases->renew($second, 'second-rent-001');
+
+        $this->travelTo(Carbon::parse('2026-12-10 10:00:00 UTC'));
+        $production->start($first, (int) $workers->firstWhere('owner_user_id', $first->id)->id, 'paid-job-001');
+        $postings = DB::table('tg_postings')->count();
+
+        $this->travelTo(Carbon::parse('2026-12-18 10:00:00 UTC'));
+        $this->assertSame(0, Artisan::call('market:calibrate-wheat', ['--days' => 30]));
+        $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame([
+            'completedTerms' => 2, 'paidRentTG' => 200, 'wheatJobsStarted' => 1,
+            'jobsPerTermMilli' => 500, 'paidRentMilliTGPerJob' => 200_000,
+            'sampleLimit' => 500, 'sampleTruncated' => false,
+        ], $report['paidRentActivity']);
+
+        $this->assertSame(0, Artisan::call('market:calibrate-wheat', ['--days' => 6]));
+        $short = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(2, $short['paidRentActivity']['completedTerms']);
+        $this->assertSame(1, $short['paidRentActivity']['wheatJobsStarted']);
+
+        $this->assertSame(0, Artisan::call('market:calibrate-wheat', ['--days' => 1]));
+        $short = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(0, $short['paidRentActivity']['completedTerms']);
+        $this->assertNull($short['paidRentActivity']['paidRentMilliTGPerJob']);
+        $this->assertSame($postings, DB::table('tg_postings')->count());
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 }

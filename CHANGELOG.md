@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — observed paid-rent wheat activity
+
+- The read-only wheat calibration report now aggregates up to 500 recently completed paid starter-land terms and the wheat jobs actually started on their plots during those terms. It reports paid rent, job count and per-term/per-job ratios without exposing players or treating the sample as a pricing rule. Added date/plot indexes for the bounded lookup.
+
 ## Unreleased — auditable wheat cost scenarios
 
 - Expanded the read-only wheat calibration command with the current starter land rent term and optional per-batch tool and labor assumptions. It reports a millitoken rent allocation, scenario cost and quote margin only when all assumptions are supplied, while labeling remaining unpriced costs. No production charge, market rule or wallet balance changes.

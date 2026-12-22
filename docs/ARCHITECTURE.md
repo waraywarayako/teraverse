@@ -6,6 +6,8 @@ Players can now buy finite wheat seeds into owner-scoped inventory through the s
 
 The read-only wheat calibration command now combines the published production charge and land rent term with optional operator-supplied batches-per-rent, tool and labor costs. It uses integer milliTG for the hypothetical per-batch land allocation and margin, and returns null for the scenario margin unless every assumption is supplied. It still labels unpriced costs and does not change the server's job charge, market band or ledger.
 
+The same report now samples at most 500 paid starter-land renewal terms that ended inside the selected window. It joins each term to wheat jobs started on that lease's plot during the paid interval, excludes free-rent and unfinished terms, and exposes only aggregate paid TG and job counts. The historical ratio is evidence of observed activity, not an automatic pricing input; it includes zero-job paid terms and excludes unassigned legacy jobs. Paid-term and plot/start indexes support the bounded read. This query needs representative-volume benchmarking before production use.
+
 ## Verified slice
 
 The economic sandbox is a Node ES module package with no third-party runtime dependencies. `src/economy.js` holds pure pricing, taxes, order matching and reserve functions. `src/ledger.js` holds the zero-sum TG journal. `src/finance.js` holds an entirely simulated cash treasury. `src/simulation.js` runs reproducible aggregate cohorts with a seeded random generator. `src/server.js` serves a loopback-only dashboard and simulation API; `src/cli.js` exports JSON/CSV. Configuration is validated in `src/config.js` and included in every run's metadata. The browser never settles TG.
