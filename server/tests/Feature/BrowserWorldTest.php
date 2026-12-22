@@ -22,6 +22,7 @@ class BrowserWorldTest extends TestCase
         $player = $registration->register('First player', 'world-first@example.com', 'a-long-test-password');
         $other = $registration->register('Second player', 'world-second@example.com', 'a-long-test-password');
         $this->actingAs($player, 'web');
+        $this->get('/play')->assertOk()->assertSee('id="world-zoom"', false);
 
         $postings = DB::table('tg_postings')->count();
         $initial = $this->getJson('/play/world')->assertOk()

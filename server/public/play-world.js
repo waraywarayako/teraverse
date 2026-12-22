@@ -42,7 +42,7 @@ export function workerPose(worker, serverTimeMs, returnProgress = null) {
     };
 }
 
-function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion) {
+function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion, zoomed) {
     const context = canvas.getContext('2d');
     if (!context || !snapshot.plot) return;
 
@@ -60,6 +60,13 @@ function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion) {
     context.font = '12px system-ui, sans-serif';
     context.fillStyle = '#d2e4d3';
     context.fillText(`Farm (${centerX}, ${centerY})`, 690, 26);
+
+    context.save();
+    if (zoomed) {
+        context.translate(420, 284);
+        context.scale(2.8, 2.8);
+        context.translate(-420, -284);
+    }
 
     for (let row = 0; row < 3; row++) {
         for (let col = 0; col < 5; col++) {
@@ -131,14 +138,19 @@ function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion) {
         context.font = 'bold 12px system-ui, sans-serif';
         context.fillText(String(worker.slot), px - 3, py - 21);
     }
+    context.restore();
 }
 
 function startWorld() {
     const canvas = document.getElementById('play-world');
     const status = document.getElementById('world-status');
-    if (!(canvas instanceof HTMLCanvasElement) || !status) return;
+    const zoomButton = document.getElementById('world-zoom');
+    if (!(canvas instanceof HTMLCanvasElement) || !status || !zoomButton) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let zoomed = window.matchMedia('(max-width: 600px)').matches;
+    zoomButton.setAttribute('aria-pressed', String(zoomed));
+    zoomButton.textContent = zoomed ? 'Show nearby land' : 'Zoom into farm';
     const returning = new Map();
     let snapshot = null;
     let clockOffsetMs = 0;
@@ -152,7 +164,7 @@ function startWorld() {
         for (const [slot, started] of returning) {
             if (now - started >= RETURN_DURATION_MS) returning.delete(slot);
         }
-        drawWorld(canvas, snapshot, now + clockOffsetMs, returning, reducedMotion);
+        drawWorld(canvas, snapshot, now + clockOffsetMs, returning, reducedMotion, zoomed);
         if (!reducedMotion && (snapshot.workers.some((worker) => worker.state === 'busy') || returning.size > 0)) {
             animationTimer = window.setTimeout(render, 100);
         }
@@ -196,6 +208,13 @@ function startWorld() {
         if (document.hidden && animationTimer !== null) window.clearTimeout(animationTimer);
         if (document.hidden && pollTimer !== null) window.clearTimeout(pollTimer);
         if (!document.hidden) refresh();
+    });
+    zoomButton.addEventListener('click', () => {
+        zoomed = !zoomed;
+        zoomButton.setAttribute('aria-pressed', String(zoomed));
+        zoomButton.textContent = zoomed ? 'Show nearby land' : 'Zoom into farm';
+        if (animationTimer !== null) window.clearTimeout(animationTimer);
+        render();
     });
     refresh();
 }

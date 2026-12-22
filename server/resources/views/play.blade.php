@@ -24,6 +24,7 @@
         .world .muted { color: #d2e4d3; }
         .world-key { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-top: .8rem; }
         .world-key span::before { content: ''; display: inline-block; width: .8rem; height: .8rem; margin-right: .4rem; vertical-align: -.05rem; background: var(--key-color); border: 1px solid #d8e8c9; }
+        .world button { color: #183b35; background: #f0d997; margin-bottom: .75rem; }
     </style>
 </head>
 <body>
@@ -89,6 +90,7 @@
                 <section class="panel world" aria-labelledby="world-heading">
                     <h2 id="world-heading">Your starter territory</h2>
                     <p class="muted">Your farm and workers below reflect saved game state. Their motion illustrates the current server-timed job; the server alone settles wheat and TG.</p>
+                    <button id="world-zoom" type="button" aria-pressed="false">Zoom into farm</button>
                     <canvas id="play-world" width="840" height="560" data-state-url="{{ route('play.world') }}" role="img" aria-label="Top-down view of your starter farmland and workers">Your browser does not support the 2D map canvas.</canvas>
                     <div class="world-key" aria-label="Map legend">
                         <span style="--key-color:#d9b76a">Your leased farm</span>
