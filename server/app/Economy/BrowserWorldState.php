@@ -5,27 +5,39 @@ namespace App\Economy;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class BrowserWorldState
 {
     public function __construct(private readonly StarterPlotLease $leases) {}
 
     /** @return array<string, mixed> */
-    public function forPlayer(User $user): array
+    public function forPlayer(User $user, ?int $centerX = null, ?int $centerY = null): array
     {
         $now = now('UTC');
         $plot = $this->leases->forPlayer($user);
         if ($plot === null) {
-            return ['serverNowUtc' => $now->toIso8601String(), 'plot' => null, 'tiles' => [], 'workers' => []];
+            return ['serverNowUtc' => $now->toIso8601String(), 'plot' => null,
+                'viewport' => null, 'tiles' => [], 'workers' => []];
+        }
+
+        $minX = max(0, $plot['x'] - 2);
+        $maxX = $plot['x'] + 2;
+        $minY = max(0, $plot['y'] - 1);
+        $maxY = $plot['y'] + 1;
+        $centerX ??= $plot['x'];
+        $centerY ??= $plot['y'];
+        if ($centerX < $minX || $centerX > $maxX || $centerY < $minY || $centerY > $maxY) {
+            throw new InvalidArgumentException('Viewport is outside the starter plot area.');
         }
 
         $territoryId = DB::table('territories')->where('code', $plot['territory'])->value('id');
         $tiles = DB::table('plots')->join('plot_leases', 'plot_leases.plot_id', '=', 'plots.id')
             ->where('plots.territory_id', $territoryId)
             ->where('plot_leases.status', 'active')
-            ->whereBetween('plots.grid_x', [max(0, $plot['x'] - 3), $plot['x'] + 3])
-            ->whereBetween('plots.grid_y', [max(0, $plot['y'] - 2), $plot['y'] + 2])
-            ->limit(35)->get(['plots.grid_x', 'plots.grid_y', 'plots.terrain', 'plot_leases.owner_user_id'])
+            ->whereBetween('plots.grid_x', [max(0, $centerX - 2), $centerX + 2])
+            ->whereBetween('plots.grid_y', [max(0, $centerY - 1), $centerY + 1])
+            ->limit(15)->get(['plots.grid_x', 'plots.grid_y', 'plots.terrain', 'plot_leases.owner_user_id'])
             ->map(fn (object $tile): array => [
                 'x' => (int) $tile->grid_x,
                 'y' => (int) $tile->grid_y,
@@ -48,6 +60,8 @@ class BrowserWorldState
         return [
             'serverNowUtc' => $now->toIso8601String(),
             'plot' => $plot,
+            'viewport' => ['x' => $centerX, 'y' => $centerY,
+                'minX' => $minX, 'maxX' => $maxX, 'minY' => $minY, 'maxY' => $maxY],
             'tiles' => $tiles,
             'workers' => $workers->map(function (object $worker) use ($jobs, $recentCompletions, $now): array {
                 $job = $jobs->get($worker->id);

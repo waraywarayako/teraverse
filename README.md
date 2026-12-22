@@ -40,7 +40,7 @@ Completed wheat jobs also appear under **New production completions** on `/play`
 
 The local `/play` page now includes a top-down 2D starter farm view. The highlighted plot and worker status come from the server; the browser animates walking and work from the saved job time. Starting a wheat job lets you watch the worker move into the field, then the status changes to ready after server time. Background completion or a quick reload after **Collect wheat** briefly shows the worker carrying wheat back. The surrounding ground is decorative; this is an early world view, not the full playable map.
 
-On a narrow screen the view starts zoomed into the farm so the workers remain visible. Use **Show nearby land** and **Zoom into farm** to switch between the overview and closer view; neither changes saved game state.
+On a narrow screen the view starts zoomed into the farm so the workers remain visible. Use **Show nearby land** and **Zoom into farm** to switch between the overview and closer view. In the overview, use the pan buttons or focus the canvas and press arrow keys to move within the starter area. Select a tile to read its saved lease status or see that empty ground is decorative. These view controls do not change saved game state.
 
 Run `npm run calibrate:market` to compare the current Laravel wheat bounds against the seeded agriculture-sector price proxy. The report is a benchmark, not an approved wheat pricing rule. The CLI can produce reproducible JSON or CSV:
 

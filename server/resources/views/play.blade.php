@@ -21,10 +21,14 @@
         .world { background: #193b35; color: #f5f5db; }
         .world h2 { margin-top: 0; }
         .world canvas { display: block; width: 100%; height: auto; max-width: 840px; margin: auto; border: 2px solid #8cb097; border-radius: 8px; background: #a8c482; image-rendering: pixelated; }
+        .world canvas:focus-visible { outline: 3px solid #f0d997; outline-offset: 3px; }
         .world .muted { color: #d2e4d3; }
         .world-key { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-top: .8rem; }
         .world-key span::before { content: ''; display: inline-block; width: .8rem; height: .8rem; margin-right: .4rem; vertical-align: -.05rem; background: var(--key-color); border: 1px solid #d8e8c9; }
         .world button { color: #183b35; background: #f0d997; margin-bottom: .75rem; }
+        .world-pan { display: flex; flex-wrap: wrap; gap: .4rem; }
+        .world-pan[hidden] { display: none; }
+        .world-pan button:disabled { opacity: .45; cursor: not-allowed; }
     </style>
 </head>
 <body>
@@ -89,9 +93,16 @@
             @if ($starterPlot !== null)
                 <section class="panel world" aria-labelledby="world-heading">
                     <h2 id="world-heading">Your starter territory</h2>
-                    <p class="muted">Your farm and workers below reflect saved game state. Their motion illustrates the current server-timed job; the server alone settles wheat and TG.</p>
+                    <p class="muted">Your farm and workers below reflect saved game state. Their motion illustrates the current server-timed job; the server alone settles wheat and TG. Select a tile for details; use the pan buttons or canvas arrow keys in nearby-land view.</p>
                     <button id="world-zoom" type="button" aria-pressed="false">Zoom into farm</button>
-                    <canvas id="play-world" width="840" height="560" data-state-url="{{ route('play.world') }}" role="img" aria-label="Top-down view of your starter farmland and workers">Your browser does not support the 2D map canvas.</canvas>
+                    <div id="world-pan" class="world-pan" aria-label="Move the map" hidden>
+                        <button type="button" data-pan-x="0" data-pan-y="-1">Pan north</button>
+                        <button type="button" data-pan-x="-1" data-pan-y="0">Pan west</button>
+                        <button type="button" data-pan-x="1" data-pan-y="0">Pan east</button>
+                        <button type="button" data-pan-x="0" data-pan-y="1">Pan south</button>
+                    </div>
+                    <canvas id="play-world" width="840" height="560" data-state-url="{{ route('play.world') }}" tabindex="0" role="img" aria-label="Top-down view of your starter farmland and workers. Select a tile for details.">Your browser does not support the 2D map canvas.</canvas>
+                    <p id="plot-details" class="muted" role="status">Select a tile for details.</p>
                     <div class="world-key" aria-label="Map legend">
                         <span style="--key-color:#d9b76a">Your leased farm</span>
                         <span style="--key-color:#89b77a">Other leased plots</span>

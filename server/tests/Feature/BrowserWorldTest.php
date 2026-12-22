@@ -35,6 +35,18 @@ class BrowserWorldTest extends TestCase
         $this->assertStringNotContainsString($other->email, $initial->getContent());
         $this->assertStringNotContainsString('owner_user_id', $initial->getContent());
         $this->assertSame($postings, DB::table('tg_postings')->count());
+        $x = $initial->json('plot.x');
+        $y = $initial->json('plot.y');
+        $this->assertSame($x, $initial->json('viewport.x'));
+        $this->assertSame($y, $initial->json('viewport.y'));
+        $panned = $this->getJson('/play/world?x='.($x + 1).'&y='.($y + 1))->assertOk()
+            ->assertJsonPath('viewport.x', $x + 1)
+            ->assertJsonPath('viewport.y', $y + 1);
+        $this->assertLessThanOrEqual(15, count($panned->json('tiles')));
+        $this->getJson('/play/world?x='.($x + 3).'&y='.$y)->assertUnprocessable();
+        $this->getJson('/play/world?x=-1')->assertUnprocessable();
+        $this->getJson('/play/world?owner=other')->assertUnprocessable();
+        $this->assertSame($postings, DB::table('tg_postings')->count());
 
         $workerId = DB::table('production_workers')->where('owner_user_id', $player->id)
             ->orderBy('starter_slot')->value('id');

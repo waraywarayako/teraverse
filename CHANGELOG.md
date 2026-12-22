@@ -2,6 +2,7 @@
 
 ## Unreleased — server-backed starter farm view
 
+- Added bounded pan controls and server-validated camera centers to the local starter farm view. Selecting a tile now shows scoped lease details or labels empty ground as decorative; workers stay aligned with their saved farm while the camera moves.
 - Added a bounded, owner-scoped local `/play/world` snapshot and a lightweight 2D canvas showing the saved starter plot, nearby lease occupancy and the player's two workers.
 - Worker walking, working, ready, storage-wait and short carrying visuals derive from persisted job timestamps and state. The browser never settles jobs, stock or TG.
 - Added a farm zoom control; narrow screens start zoomed so workers remain visible, and players can switch back to nearby land.

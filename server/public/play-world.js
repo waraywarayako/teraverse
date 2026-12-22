@@ -42,15 +42,26 @@ export function workerPose(worker, serverTimeMs, returnProgress = null) {
     };
 }
 
-function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion, zoomed) {
+export function plotDetails(snapshot, x, y) {
+    if (x < 0 || y < 0) return `Tile (${x}, ${y}) is outside the mapped territory.`;
+    const tile = snapshot.tiles.find((item) => item.x === x && item.y === y);
+    if (tile?.yours) {
+        return `Your leased ${tile.terrain} plot at (${x}, ${y}). Initial rent-free period through ${snapshot.plot.freeRentUntilUtc} UTC.`;
+    }
+    if (tile) return `Leased ${tile.terrain} plot at (${x}, ${y}). Other player details are private.`;
+
+    return `No plot record at (${x}, ${y}). The ground shown here is decorative, not available to lease.`;
+}
+
+function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion, zoomed, selected) {
     const context = canvas.getContext('2d');
     if (!context || !snapshot.plot) return;
 
     const size = 160;
     const left = 20;
     const top = 44;
-    const centerX = snapshot.plot.x;
-    const centerY = snapshot.plot.y;
+    const centerX = snapshot.viewport.x;
+    const centerY = snapshot.viewport.y;
     const occupied = new Map(snapshot.tiles.map((tile) => [`${tile.x},${tile.y}`, tile]));
     context.fillStyle = '#183c35';
     context.fillRect(0, 0, canvas.width, canvas.height);
@@ -59,7 +70,7 @@ function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion, zoo
     context.fillText('STARTER TERRITORY', 24, 26);
     context.font = '12px system-ui, sans-serif';
     context.fillStyle = '#d2e4d3';
-    context.fillText(`Farm (${centerX}, ${centerY})`, 690, 26);
+    context.fillText(`View (${centerX}, ${centerY})`, 690, 26);
 
     context.save();
     if (zoomed) {
@@ -110,6 +121,11 @@ function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion, zoo
                 context.fillRect(x + 19 + speck * 11, y + 25, 6, 3);
                 context.fillRect(x + 58 - speck * 5, y + 69, 5, 3);
             }
+            if (selected?.x === worldX && selected?.y === worldY) {
+                context.strokeStyle = '#fff1a1';
+                context.lineWidth = 5;
+                context.strokeRect(x + 5, y + 5, size - 10, size - 10);
+            }
         }
     }
 
@@ -119,8 +135,8 @@ function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion, zoo
             ? null : (Date.now() - returnStarted) / RETURN_DURATION_MS;
         const pose = workerPose(worker, serverTimeMs, returnProgress !== null && returnProgress < 1
             ? returnProgress : null);
-        const px = left + 2 * size + pose.x * size;
-        const py = top + size + pose.y * size;
+        const px = left + (snapshot.plot.x - centerX + 2) * size + pose.x * size;
+        const py = top + (snapshot.plot.y - centerY + 1) * size + pose.y * size;
         context.fillStyle = '#19352f';
         context.fillRect(px - 8, py - 18, 16, 7);
         context.fillStyle = worker.slot % 2 === 0 ? '#3f7292' : '#b35f45';
@@ -144,8 +160,10 @@ function drawWorld(canvas, snapshot, serverTimeMs, returning, reducedMotion, zoo
 function startWorld() {
     const canvas = document.getElementById('play-world');
     const status = document.getElementById('world-status');
+    const details = document.getElementById('plot-details');
     const zoomButton = document.getElementById('world-zoom');
-    if (!(canvas instanceof HTMLCanvasElement) || !status || !zoomButton) return;
+    const panControls = document.getElementById('world-pan');
+    if (!(canvas instanceof HTMLCanvasElement) || !status || !details || !zoomButton || !panControls) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let zoomed = window.matchMedia('(max-width: 600px)').matches;
@@ -156,6 +174,24 @@ function startWorld() {
     let clockOffsetMs = 0;
     let animationTimer = null;
     let pollTimer = null;
+    let camera = null;
+    let selected = null;
+    let requestSequence = 0;
+
+    function updateControls() {
+        panControls.hidden = zoomed;
+        if (!snapshot?.viewport) return;
+        const view = snapshot.viewport;
+        for (const button of panControls.querySelectorAll('button')) {
+            const x = view.x + Number(button.dataset.panX);
+            const y = view.y + Number(button.dataset.panY);
+            button.disabled = zoomed || x < view.minX || x > view.maxX || y < view.minY || y > view.maxY;
+        }
+        if (!selected || Math.abs(selected.x - view.x) > 2 || Math.abs(selected.y - view.y) > 1) {
+            selected = { x: snapshot.plot.x, y: snapshot.plot.y };
+        }
+        details.textContent = plotDetails(snapshot, selected.x, selected.y);
+    }
 
     function render() {
         animationTimer = null;
@@ -164,7 +200,7 @@ function startWorld() {
         for (const [slot, started] of returning) {
             if (now - started >= RETURN_DURATION_MS) returning.delete(slot);
         }
-        drawWorld(canvas, snapshot, now + clockOffsetMs, returning, reducedMotion, zoomed);
+        drawWorld(canvas, snapshot, now + clockOffsetMs, returning, reducedMotion, zoomed, selected);
         if (!reducedMotion && (snapshot.workers.some((worker) => worker.state === 'busy') || returning.size > 0)) {
             animationTimer = window.setTimeout(render, 100);
         }
@@ -173,14 +209,21 @@ function startWorld() {
     async function refresh() {
         if (pollTimer !== null) window.clearTimeout(pollTimer);
         if (document.hidden) return;
+        const sequence = ++requestSequence;
         try {
-            const response = await fetch(canvas.dataset.stateUrl, {
+            const url = new URL(canvas.dataset.stateUrl, window.location.href);
+            if (camera) {
+                url.searchParams.set('x', String(camera.x));
+                url.searchParams.set('y', String(camera.y));
+            }
+            const response = await fetch(url, {
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
             });
             if (!response.ok) throw new Error(`World request failed: ${response.status}`);
             const next = await response.json();
+            if (sequence !== requestSequence) return;
             for (const worker of next.workers) {
                 if (worker.recentCompletedAtUtc !== null) {
                     const elapsed = Date.parse(next.serverNowUtc) - Date.parse(worker.recentCompletedAtUtc);
@@ -190,18 +233,30 @@ function startWorld() {
                 }
             }
             snapshot = next;
+            camera = { x: next.viewport.x, y: next.viewport.y };
             clockOffsetMs = Date.parse(next.serverNowUtc) - Date.now();
             status.textContent = next.workers.map((worker) => `Worker ${worker.slot}: ${worker.activity.replaceAll('-', ' ')}`).join(' · ') || 'No workers assigned.';
+            updateControls();
             if (animationTimer !== null) window.clearTimeout(animationTimer);
             render();
         } catch {
-            status.textContent = 'World sync unavailable. Refresh the page to retry.';
+            if (sequence === requestSequence) status.textContent = 'World sync unavailable. Refresh the page to retry.';
         } finally {
-            if (!document.hidden) {
+            if (!document.hidden && sequence === requestSequence) {
                 pollTimer = window.setTimeout(refresh,
                     snapshot?.workers.some((worker) => worker.state === 'busy') ? 5000 : 15000);
             }
         }
+    }
+
+    function pan(dx, dy) {
+        if (zoomed || !snapshot?.viewport) return;
+        const view = snapshot.viewport;
+        const x = Math.max(view.minX, Math.min(view.maxX, camera.x + dx));
+        const y = Math.max(view.minY, Math.min(view.maxY, camera.y + dy));
+        if (x === camera.x && y === camera.y) return;
+        camera = { x, y };
+        refresh();
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -213,8 +268,41 @@ function startWorld() {
         zoomed = !zoomed;
         zoomButton.setAttribute('aria-pressed', String(zoomed));
         zoomButton.textContent = zoomed ? 'Show nearby land' : 'Zoom into farm';
+        if (zoomed && snapshot) selected = { x: snapshot.plot.x, y: snapshot.plot.y };
+        if (zoomed && snapshot && (camera.x !== snapshot.plot.x || camera.y !== snapshot.plot.y)) {
+            camera = { x: snapshot.plot.x, y: snapshot.plot.y };
+            refresh();
+        }
+        updateControls();
         if (animationTimer !== null) window.clearTimeout(animationTimer);
         render();
+    });
+    for (const button of panControls.querySelectorAll('button')) {
+        button.addEventListener('click', () => pan(Number(button.dataset.panX), Number(button.dataset.panY)));
+    }
+    canvas.addEventListener('click', (event) => {
+        if (!snapshot?.viewport) return;
+        const rect = canvas.getBoundingClientRect();
+        let x = (event.clientX - rect.left) * canvas.width / rect.width;
+        let y = (event.clientY - rect.top) * canvas.height / rect.height;
+        if (zoomed) {
+            x = (x - 420) / 2.8 + 420;
+            y = (y - 284) / 2.8 + 284;
+        }
+        const col = Math.floor((x - 20) / 160);
+        const row = Math.floor((y - 44) / 160);
+        if (col < 0 || col > 4 || row < 0 || row > 2) return;
+        selected = { x: snapshot.viewport.x + col - 2, y: snapshot.viewport.y + row - 1 };
+        updateControls();
+        if (animationTimer !== null) window.clearTimeout(animationTimer);
+        render();
+    });
+    canvas.addEventListener('keydown', (event) => {
+        const directions = { ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowDown: [0, 1] };
+        if (directions[event.key] && !zoomed) {
+            event.preventDefault();
+            pan(...directions[event.key]);
+        }
     });
     refresh();
 }
