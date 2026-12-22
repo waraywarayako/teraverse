@@ -1,5 +1,7 @@
 # DECISIONS
 
+- 2026-12-21: Do not retain the experimental `market_fills(product_id, created_at)` index. At 60,000 synthetic wheat fills with 30,000 outside the monitored window, MySQL chose a full scan for both indexed and `IGNORE INDEX` plans, and the single-run timing did not demonstrate a benefit. Keep the existing indexes and benchmark a defined target workload with repeated measures before changing write-path indexes or scheduling the ring query.
+
 - 2026-12-21: Add a read-only operator wheat calibration report using the current starter recipe, finite depot price, published tax/fee and actual settled-fill history. Quote one recipe batch at reference prices with the market's integer half-up charge rounding, mark references outside the current band and impossible rounded settlements, and leave empty history empty. Label the result after the recipe charge, not business profit; land, inputs, equipment, labor, utilities, transport and demand are absent. Do not change the provisional market band or any live rule from this report.
 - 2026-12-21: Keep the three-account ring monitor manual and read-only after a preliminary isolated MySQL sample took about 1.56 seconds at 30,000 synthetic fills with temporary edge materialization/filesort. The synthetic data was rolled back. Require a target-volume benchmark and legitimate-supply-chain review before durable cases or scheduling; a candidate never triggers enforcement.
 

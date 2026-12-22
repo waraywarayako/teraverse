@@ -1,5 +1,15 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, ring-query index experiment
+
+Branch: `main`; starting and last verified commit: `b6a0d7dc8a65cf7c0d4a10dca07c903b7aff5027`. A proposed `(product_id, created_at)` market-fill index was tested in SQLite and the isolated `terraverse_codex_test` MySQL schema, then removed before this documentation commit because MySQL did not choose it in the representative sample. No application or migration change remains from the experiment. Real payments and withdrawals remain disabled.
+
+Verification: `cd server; php artisan test --compact --filter=MarketMonitorCommandTest` passed 2 tests/32 assertions with the temporary index. Full SQLite passed 57 tests, skipped 8 MySQL-only tests, 722 assertions. The first full MySQL run found a temporary migration rollback dependency: MySQL used the composite index for the product foreign key and would not drop it without a replacement. After fixing that temporary rollback, full MySQL passed 65 tests/800 assertions. The index and test edits were then removed; `git status --short --branch` and `git diff --check` showed the original clean branch before these notes.
+
+A rollback-only Tinker benchmark inside `terraverse_codex_test` used 300 synthetic users, 600 orders, 30,000 recent and 30,000 40-day-old wheat fills. `market:monitor-wheat-rings` returned 100 rings. Query timing was 122.03 ms normally and 62.13 ms with `IGNORE INDEX (market_fills_product_window_idx)` in this single run. Both `EXPLAIN` plans scanned all 60,000 fills and used a temporary/filesort edge aggregation; neither chose the new index. Counts of users/orders/fills were `[0,0,0]` before and after the transaction rollback. These warm-run timings are not a stable performance comparison or target-scale benchmark. No claim of improvement is made.
+
+Next action: establish the first-party browser session/CSRF foundation for owner testing, while leaving the existing bearer API and player order route unchanged. Later ring work needs an agreed workload, repeated measurements and legitimate supply-chain review before persistence or scheduling.
+
 ## 2026-12-21 UTC — Codex, wheat batch calibration and preliminary ring cost
 
 Branch: `main`; last verified code commit: `3af703d22d43bbbf7d3c25b31d80d81a7644832e` (`Add read-only wheat batch calibration report`), based on prior verified remote head `dee9d521dc76c8938c6cbb2085e8d1ee75268434`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check the final handoff commit, remote head and working tree before continuing.
