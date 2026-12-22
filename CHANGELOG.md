@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — read-only wheat job backlog
+
+- Added `production:status` to report future, due, retry-waiting and recently completed wheat jobs without changing production or TG state.
+
 ## Unreleased — bounded browser wallet activity
 
 - Displayed the last 10 owner-scoped TG postings on the local browser economy test page so purchases and production charges can be checked against the ledger.

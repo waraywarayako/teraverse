@@ -34,6 +34,8 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 For a browser test of the current economy flow, open `http://127.0.0.1:8000/play` after starting Laravel. Register with a unique email and a password of at least 12 characters, confirm 100,000 starter TG, buy one wheat from the finite depot, then start a wheat job with an idle worker. The job costs 50 test TG and produces 100 wheat after 10 server minutes. Refresh and click **Collect wheat** after it is ready, or run `php artisan schedule:work` in another terminal for automatic due-job settlement. Check the recent wallet activity for the TG charges, then sign out and back in to confirm the state persists. This local-only page uses server sessions and CSRF-protected forms; it creates no browser bearer token. The existing API still requires bearer tokens for its game mutation routes.
 
+To inspect the scheduler backlog without changing jobs, run `cd server; php artisan production:status`. After starting a job, `future` should increase; after its ready time without a scheduler, `ready` should increase. Completion moves it out of `pending` and into `completedLast24Hours`.
+
 Run `npm run calibrate:market` to compare the current Laravel wheat bounds against the seeded agriculture-sector price proxy. The report is a benchmark, not an approved wheat pricing rule. The CLI can produce reproducible JSON or CSV:
 
 ```powershell

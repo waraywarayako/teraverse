@@ -6,6 +6,7 @@ use App\Economy\WheatMarketCalibration;
 use App\Economy\WheatMarketMonitor;
 use App\Economy\WheatMarketRules;
 use App\Economy\WheatProductionService;
+use App\Economy\WheatProductionStatus;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -30,6 +31,12 @@ Artisan::command('production:complete-due {--limit=100}', function () {
 })->purpose('Settle due wheat jobs once using server time');
 
 Schedule::command('production:complete-due --limit=100')->everyMinute()->withoutOverlapping(2);
+
+Artisan::command('production:status', function () {
+    $this->line(json_encode(app(WheatProductionStatus::class)->report(), JSON_THROW_ON_ERROR));
+
+    return 0;
+})->purpose('Report wheat production backlog without settling jobs');
 
 Schedule::command('market:scan-wheat --days=7')->hourly()->withoutOverlapping(10);
 
