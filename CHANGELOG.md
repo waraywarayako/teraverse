@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — durable due-job check history
+
+- Recorded each validated wheat due-job command invocation, its result counts or failure, and exposed the latest run and latest success in the read-only operator status report.
+- Retained command-run records for 30 days of subsequent runs. A manual invocation also creates a record; this does not establish scheduler uptime.
+
 ## Unreleased — durable wheat completion notices
 
 - Added a bounded local browser report of completed wheat jobs not yet acknowledged by that player, with an explicit idempotent seen action that persists across sessions.

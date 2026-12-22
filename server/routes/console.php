@@ -2,6 +2,7 @@
 
 use App\Economy\MarketReviewerRoles;
 use App\Economy\MarketReviewService;
+use App\Economy\ProductionDueRunRecorder;
 use App\Economy\WheatMarketCalibration;
 use App\Economy\WheatMarketMonitor;
 use App\Economy\WheatMarketRules;
@@ -24,7 +25,16 @@ Artisan::command('production:complete-due {--limit=100}', function () {
 
         return 1;
     }
-    $result = app(WheatProductionService::class)->settleDueJobs($limit);
+    $recorder = app(ProductionDueRunRecorder::class);
+    $runId = $recorder->start();
+    try {
+        $result = app(WheatProductionService::class)->settleDueJobs($limit);
+        $recorder->succeeded($runId, $result);
+    } catch (Throwable $exception) {
+        $recorder->failed($runId);
+
+        throw $exception;
+    }
     $this->info('Checked '.$result['checked'].' due wheat jobs; deferred '.$result['deferredForCapacity'].' for full inventory.');
 
     return 0;

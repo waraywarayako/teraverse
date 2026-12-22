@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 class WheatProductionStatus
 {
-    /** @return array{product: string, checkedAtUtc: string, pending: int, ready: int, waitingForRetry: int, future: int, oldestReadyAt: ?string, completedLast24Hours: int} */
+    /** @return array<string, mixed> */
     public function report(): array
     {
         $now = now('UTC');
@@ -16,6 +16,7 @@ class WheatProductionStatus
             ->where(function (Builder $query) use ($now): void {
                 $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $now);
             });
+        $lastRun = DB::table('production_due_runs')->orderByDesc('id')->first();
 
         return [
             'product' => 'wheat',
@@ -28,6 +29,15 @@ class WheatProductionStatus
             'oldestReadyAt' => (clone $ready)->min('ready_at'),
             'completedLast24Hours' => $this->jobs()->where('status', 'completed')
                 ->where('completed_at', '>=', $now->copy()->subDay())->count(),
+            'lastDueRun' => $lastRun === null ? null : [
+                'startedAtUtc' => $lastRun->started_at,
+                'finishedAtUtc' => $lastRun->finished_at,
+                'status' => $lastRun->status,
+                'checkedJobs' => $lastRun->checked_jobs,
+                'deferredJobs' => $lastRun->deferred_jobs,
+            ],
+            'lastSuccessfulDueRunAtUtc' => DB::table('production_due_runs')
+                ->where('status', 'succeeded')->max('finished_at'),
         ];
     }
 

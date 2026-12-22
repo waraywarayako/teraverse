@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 class ProductionStatusCommandTest extends TestCase
@@ -22,6 +23,8 @@ class ProductionStatusCommandTest extends TestCase
         $this->assertSame(0, $empty['pending']);
         $this->assertSame(0, $empty['ready']);
         $this->assertNull($empty['oldestReadyAt']);
+        $this->assertNull($empty['lastDueRun']);
+        $this->assertNull($empty['lastSuccessfulDueRunAtUtc']);
 
         $player = User::factory()->create();
         $ledger = app(TerraGoldLedger::class);
@@ -64,5 +67,51 @@ class ProductionStatusCommandTest extends TestCase
         $this->assertSame(0, $completed['pending']);
         $this->assertSame(1, $completed['completedLast24Hours']);
         $this->assertTrue($ledger->reconcile());
+    }
+
+    public function test_due_run_records_manual_success_and_status_remains_read_only(): void
+    {
+        DB::table('production_due_runs')->insert([
+            'started_at' => now('UTC')->subDays(31),
+            'finished_at' => now('UTC')->subDays(31),
+            'status' => 'succeeded',
+            'checked_jobs' => 0,
+            'deferred_jobs' => 0,
+        ]);
+        $this->assertSame(0, Artisan::call('production:complete-due'));
+        $this->assertDatabaseCount('production_due_runs', 1);
+
+        $this->assertSame(0, Artisan::call('production:status'));
+        $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('succeeded', $report['lastDueRun']['status']);
+        $this->assertSame(0, $report['lastDueRun']['checkedJobs']);
+        $this->assertSame(0, $report['lastDueRun']['deferredJobs']);
+        $this->assertNotNull($report['lastDueRun']['finishedAtUtc']);
+        $this->assertSame($report['lastDueRun']['finishedAtUtc'], $report['lastSuccessfulDueRunAtUtc']);
+        $this->assertDatabaseCount('production_due_runs', 1);
+    }
+
+    public function test_invalid_limit_is_not_recorded_and_failed_run_is_visible(): void
+    {
+        $this->assertSame(1, Artisan::call('production:complete-due', ['--limit' => '0']));
+        $this->assertDatabaseCount('production_due_runs', 0);
+
+        $production = \Mockery::mock(WheatProductionService::class);
+        $production->shouldReceive('settleDueJobs')->once()->andThrow(new RuntimeException('Test settlement failure'));
+        $this->app->instance(WheatProductionService::class, $production);
+
+        try {
+            Artisan::call('production:complete-due');
+            $this->fail('Expected the settlement failure to be propagated.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Test settlement failure', $exception->getMessage());
+        }
+
+        $this->assertSame(0, Artisan::call('production:status'));
+        $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('failed', $report['lastDueRun']['status']);
+        $this->assertNotNull($report['lastDueRun']['finishedAtUtc']);
+        $this->assertNull($report['lastSuccessfulDueRunAtUtc']);
+        $this->assertDatabaseCount('production_due_runs', 1);
     }
 }
