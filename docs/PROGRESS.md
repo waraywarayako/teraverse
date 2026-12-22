@@ -1,5 +1,19 @@
 # PROGRESS
 
+## 2026-12-22 UTC — Codex, read-only wheat cost scenarios
+
+Branch: `main`; last verified feature commit `b9508c0` (`Add wheat cost scenario calibration`), following synced handoff `befc855`. The owner-authorized normal push succeeded after remote `main` was verified at `befc855`. Verify this final handoff commit, `origin/main` and a clean tree before continuing.
+
+Milestones A and B remain **in progress**; Milestone C is an early local 2D visual slice. The read-only `market:calibrate-wheat` command now reports the current 100 TG / seven-day starter land rent term beside the 50 TG wheat charge (5 seed, 45 operations). Optional `--batches-per-rent`, `--tool-cost-per-batch-tg` and `--labor-cost-per-batch-tg` inputs produce an explicitly hypothetical per-batch cost and quote margin in integer milliTG, with land rent rounded upward. Without all three assumptions, scenario cost/margin remain null. Utilities, transport, storage, spoilage and unsold stock remain labeled as unpriced. The report still compares finite depot and actual settled-fill references; it changes no production charge, rule, market order, ledger or player balance.
+
+Files changed in `b9508c0`: `server/app/Economy/WheatMarketCalibration.php`, `server/routes/console.php`, `server/tests/Feature/WheatMarketCalibrationCommandTest.php`, `CHANGELOG.md`, `server/README.md`, `docs/ARCHITECTURE.md` and `docs/TESTING.md`. This handoff updates `docs/{PROGRESS,NEXT_TASKS,DECISIONS,KNOWN_ISSUES}.md`.
+
+Verification: `cd server; php artisan test --compact --filter=WheatMarketCalibrationCommandTest` passed 2/2, 39 assertions on both SQLite and guarded isolated `terraverse_codex_test` MySQL after the final CLI option names. The complete SQLite `php artisan test --compact` passed 84/96 with 12 MySQL-only skips and 1,213 assertions before the final option-name change; the focused suite passed after it. The prior full guarded isolated MySQL suite passed 96/96, 1,318 assertions for the owned-seed milestone; a full MySQL rerun was not needed for this read-only report-only slice. `php vendor/bin/pint --test --format agent` and `git diff --cached --check` passed. A read-only local CLI scenario with 80 batches per rent term, 2 TG tool and 3 TG labor per batch returned 1,250 milliTG land rent and 56,250 milliTG scenario cost per batch. No Node/JS files changed; root Node tests/typecheck were not rerun. The local `/play` tester remains available; no owner account was charged by this report.
+
+Owner check: in `server/`, run `php artisan market:calibrate-wheat --days=30` to see actual configured rent and unpriced scenario fields, then try `php artisan market:calibrate-wheat --days=30 --batches-per-rent=80 --tool-cost-per-batch-tg=2 --labor-cost-per-batch-tg=3`. Those three numbers are example assumptions, not measured economics or new charges. Inspect `costScenario` and `batchQuotes`; 1 TG = 1,000 milliTG. For gameplay, continue testing owned seeds and moving workers at `http://127.0.0.1:8000/play` as described in the prior entry.
+
+Next action: replace hypothetical labor/tool assumptions with measured or versioned economic inputs, calibrate land utilization and buyer demand, then review the provisional wheat price band. Design trusted administrator bootstrap and two-reviewer approval before any production seed restock. Continue market safeguards, persistent scheduler operation and the server-backed 2D world. Real payments and withdrawals remain disabled pending explicit authorization and documented review.
+
 ## 2026-12-22 UTC — Codex, player-owned wheat seeds
 
 Branch: `main`; last verified feature commit `23d6366` (`Add player owned wheat seed input`), following synced handoff `9db025d`. The owner-authorized normal push succeeded after remote `main` was verified at `9db025d`. Verify this final handoff commit, `origin/main` and a clean tree before continuing.
