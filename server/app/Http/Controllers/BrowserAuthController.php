@@ -42,6 +42,9 @@ class BrowserAuthController extends Controller
         $productId = $user === null ? null : DB::table('market_products')->where('code', 'wheat')->value('id');
         $inventory = $user === null ? null : DB::table('player_inventory')
             ->where('owner_user_id', $user->id)->where('product_id', $productId)->first();
+        $seedProductId = $user === null ? null : DB::table('market_products')->where('code', 'wheat-seed')->value('id');
+        $seedInventory = $user === null ? null : DB::table('player_inventory')
+            ->where('owner_user_id', $user->id)->where('product_id', $seedProductId)->first();
         $jobs = $user === null ? [] : DB::table('production_jobs')
             ->where('owner_user_id', $user->id)->orderByDesc('id')->limit(10)->get()
             ->map(function (object $job): object {
@@ -56,6 +59,8 @@ class BrowserAuthController extends Controller
             'availableTG' => $user === null ? 0 : $this->ledger->starterBalance($user),
             'reservedTG' => $user === null ? 0 : $this->ledger->reservedStarterBalance($user),
             'wheatQuantity' => (int) ($inventory->quantity ?? 0),
+            'ownedSeedQuantity' => (int) ($seedInventory->quantity ?? 0),
+            'seedInventoryCapacity' => config('game.wheat_seed_inventory_capacity'),
             'supply' => $user === null ? null : $this->supply->wheat(),
             'wheatSeedSupply' => $user === null ? null : $this->supply->wheatSeeds(),
             'recipe' => $user === null ? null : $this->production->recipe(),

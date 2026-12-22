@@ -48,10 +48,17 @@ class ProductionController extends Controller
         $wheatProductId = DB::table('market_products')->where('code', 'wheat')->value('id');
         $inventory = DB::table('player_inventory')->where('owner_user_id', $user->id)
             ->where('product_id', $wheatProductId)->first();
+        $seedProductId = DB::table('market_products')->where('code', 'wheat-seed')->value('id');
+        $seedInventory = DB::table('player_inventory')->where('owner_user_id', $user->id)
+            ->where('product_id', $seedProductId)->first();
 
         return response()->json([
             'recipe' => $this->production->recipe(),
             'wheatSeedSupply' => $this->supply->wheatSeeds(),
+            'ownedWheatSeeds' => [
+                'quantity' => (int) ($seedInventory->quantity ?? 0),
+                'capacity' => config('game.wheat_seed_inventory_capacity'),
+            ],
             'workers' => $workers,
             'equipment' => $equipment,
             'jobs' => $jobs,
@@ -133,7 +140,7 @@ class ProductionController extends Controller
         throw $exception;
     }
 
-    /** @return array{id: int, workerId: int, plotId: ?int, equipmentId: ?int, inputProductId: ?int, inputQuantity: ?int, inputCostTG: ?int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
+    /** @return array{id: int, workerId: int, plotId: ?int, equipmentId: ?int, inputProductId: ?int, inputQuantity: ?int, inputCostTG: ?int, inputSource: ?string, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
     private function publicJob(object $job): array
     {
         return [
@@ -144,6 +151,7 @@ class ProductionController extends Controller
             'inputProductId' => $job->input_product_id === null ? null : (int) $job->input_product_id,
             'inputQuantity' => $job->input_quantity === null ? null : (int) $job->input_quantity,
             'inputCostTG' => $job->input_cost_tg === null ? null : (int) $job->input_cost_tg,
+            'inputSource' => $job->input_source,
             'recipeKey' => $job->recipe_key,
             'status' => $job->status,
             'costTG' => (int) $job->cost_tg,

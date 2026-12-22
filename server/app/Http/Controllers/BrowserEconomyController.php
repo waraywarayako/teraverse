@@ -24,6 +24,16 @@ class BrowserEconomyController extends Controller
 
     public function purchaseWheat(Request $request): RedirectResponse
     {
+        return $this->purchaseSupply($request, false);
+    }
+
+    public function purchaseWheatSeeds(Request $request): RedirectResponse
+    {
+        return $this->purchaseSupply($request, true);
+    }
+
+    private function purchaseSupply(Request $request, bool $seeds): RedirectResponse
+    {
         $user = $this->player($request);
         if (array_diff(array_keys($request->except('_token')), ['quantity', 'requestKey']) !== []) {
             return back()->withErrors(['action' => 'Unexpected request fields.']);
@@ -33,16 +43,20 @@ class BrowserEconomyController extends Controller
             'requestKey' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{8,80}$/'],
         ]);
         try {
-            $purchase = $this->supply->purchaseWheat($user, $validated['quantity'], $validated['requestKey']);
+            $purchase = $seeds
+                ? $this->supply->purchaseWheatSeeds($user, $validated['quantity'], $validated['requestKey'])
+                : $this->supply->purchaseWheat($user, $validated['quantity'], $validated['requestKey']);
         } catch (RuntimeException $exception) {
             return $this->knownFailure($exception, [
-                'NPC wheat stock is exhausted.', 'Insufficient Terra Gold balance.',
-                'Supply request key was reused with different terms.', 'Wheat inventory capacity exceeded.',
+                'NPC wheat stock is exhausted.', 'NPC wheat seed stock is exhausted.',
+                'Insufficient Terra Gold balance.', 'Supply request key was reused with different terms.',
+                'Wheat inventory capacity exceeded.', 'Wheat seed inventory capacity exceeded.',
             ]);
         }
 
         return redirect()->route('play.index')->with('status',
-            'Purchased '.$purchase->quantity.' wheat for '.$purchase->total_tg.' TG.');
+            'Purchased '.$purchase->quantity.($seeds ? ' wheat seeds' : ' wheat')
+                .' for '.$purchase->total_tg.' TG.');
     }
 
     public function startJob(Request $request): RedirectResponse

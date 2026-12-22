@@ -25,7 +25,10 @@ class WheatSeedRestockTest extends TestCase
             'reserveRemaining' => 1_000_000,
             'depotAvailable' => 100_000,
             'restockedUnits' => 0,
+            'purchasedUnits' => 0,
             'consumedInJobs' => 0,
+            'consumedOwnedSeeds' => 0,
+            'ownedInventoryUnits' => 0,
             'reconciles' => true,
             'latestRestockId' => null,
         ], $restock->status());

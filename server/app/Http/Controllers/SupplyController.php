@@ -24,7 +24,28 @@ class SupplyController extends Controller
         return response()->json($this->supply->wheat());
     }
 
+    public function wheatSeeds(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (! $user->tokenCan('game:read')) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+
+        return response()->json($this->supply->wheatSeeds());
+    }
+
     public function purchaseWheat(Request $request): JsonResponse
+    {
+        return $this->purchase($request, false);
+    }
+
+    public function purchaseWheatSeeds(Request $request): JsonResponse
+    {
+        return $this->purchase($request, true);
+    }
+
+    private function purchase(Request $request, bool $seeds): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -40,9 +61,15 @@ class SupplyController extends Controller
         ]);
 
         try {
-            $purchase = $this->supply->purchaseWheat($user, $validated['quantity'], $validated['requestKey']);
+            $purchase = $seeds
+                ? $this->supply->purchaseWheatSeeds($user, $validated['quantity'], $validated['requestKey'])
+                : $this->supply->purchaseWheat($user, $validated['quantity'], $validated['requestKey']);
         } catch (RuntimeException $exception) {
-            if (in_array($exception->getMessage(), ['NPC wheat stock is exhausted.', 'Insufficient Terra Gold balance.', 'Supply request key was reused with different terms.', 'Wheat inventory capacity exceeded.'], true)) {
+            if (in_array($exception->getMessage(), [
+                'NPC wheat stock is exhausted.', 'NPC wheat seed stock is exhausted.',
+                'Insufficient Terra Gold balance.', 'Supply request key was reused with different terms.',
+                'Wheat inventory capacity exceeded.', 'Wheat seed inventory capacity exceeded.',
+            ], true)) {
                 return response()->json(['message' => $exception->getMessage()], 409);
             }
 
@@ -51,7 +78,7 @@ class SupplyController extends Controller
 
         return response()->json([
             'purchaseId' => (int) $purchase->id,
-            'product' => 'wheat',
+            'product' => $seeds ? 'wheat-seed' : 'wheat',
             'quantity' => (int) $purchase->quantity,
             'unitPriceTG' => (int) $purchase->unit_price_tg,
             'totalTG' => (int) $purchase->total_tg,

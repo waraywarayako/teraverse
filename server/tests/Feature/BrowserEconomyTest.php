@@ -62,6 +62,39 @@ class BrowserEconomyTest extends TestCase
         $this->assertSame([-50, -50, 100_000], array_column($ledger->recentEntries($player), 'deltaTG'));
     }
 
+    public function test_browser_can_buy_prepaid_seeds_and_start_an_owned_input_job(): void
+    {
+        $player = User::factory()->create();
+        $ledger = app(TerraGoldLedger::class);
+        $ledger->issueStarter($player);
+        app(WheatProductionService::class)->grantStarterWorkers($player);
+        app(StarterPlotLease::class)->grant($player);
+        $workerId = DB::table('production_workers')->where('owner_user_id', $player->id)->value('id');
+        $seedProductId = DB::table('market_products')->where('code', 'wheat-seed')->value('id');
+        $this->actingAs($player, 'web');
+
+        $this->get('/play')->assertOk()->assertSee('Buy wheat seeds')
+            ->assertSee('Owned wheat seeds');
+        $this->post('/play/supply/wheat-seeds/purchase', [
+            'quantity' => 1, 'requestKey' => 'browser-seed-buy-1',
+        ])->assertRedirect('/play');
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $player->id, 'product_id' => $seedProductId, 'quantity' => 1,
+        ]);
+        $this->assertSame(99_995, $ledger->starterBalance($player));
+
+        $this->post('/play/production/jobs', [
+            'workerId' => $workerId, 'requestKey' => 'browser-owned-job-1',
+        ])->assertRedirect('/play');
+        $this->assertDatabaseHas('production_jobs', [
+            'owner_user_id' => $player->id, 'worker_id' => $workerId,
+            'input_source' => 'owned', 'cost_tg' => 45,
+        ]);
+        $this->assertSame(99_950, $ledger->starterBalance($player));
+        $this->get('/play')->assertOk()->assertSee('seed used: 1 (owned)');
+        $this->assertTrue($ledger->reconcile());
+    }
+
     public function test_browser_actions_require_a_player_session_and_reject_tampering(): void
     {
         $this->post('/play/supply/wheat/purchase', [

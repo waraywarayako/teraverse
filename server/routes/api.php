@@ -54,7 +54,10 @@ Route::post('/admin/market/role-requests', [MarketRoleChangeController::class, '
 Route::post('/admin/market/role-requests/{roleRequest}/decision', [MarketRoleChangeController::class, 'decide'])
     ->whereNumber('roleRequest')->middleware(['auth:sanctum', 'throttle:5,1']);
 Route::get('/supply/wheat', [SupplyController::class, 'wheat'])->middleware('auth:sanctum');
+Route::get('/supply/wheat-seeds', [SupplyController::class, 'wheatSeeds'])->middleware('auth:sanctum');
 Route::post('/supply/wheat/purchase', [SupplyController::class, 'purchaseWheat'])
+    ->middleware(['auth:sanctum', 'throttle:10,1']);
+Route::post('/supply/wheat-seeds/purchase', [SupplyController::class, 'purchaseWheatSeeds'])
     ->middleware(['auth:sanctum', 'throttle:10,1']);
 Route::get('/production/state', [ProductionController::class, 'state'])->middleware('auth:sanctum');
 Route::get('/land/starter', [StarterPlotController::class, 'show'])->middleware('auth:sanctum');

@@ -103,7 +103,7 @@ class WheatSeedRestock
         }
     }
 
-    /** @return array{product: string, reserveRemaining: int, depotAvailable: int, restockedUnits: int, consumedInJobs: int, reconciles: bool, latestRestockId: ?int} */
+    /** @return array{product: string, reserveRemaining: int, depotAvailable: int, restockedUnits: int, purchasedUnits: int, consumedInJobs: int, consumedOwnedSeeds: int, ownedInventoryUnits: int, reconciles: bool, latestRestockId: ?int} */
     public function status(): array
     {
         return DB::transaction(function (): array {
@@ -115,8 +115,17 @@ class WheatSeedRestock
             }
             $restocked = (int) DB::table('seed_restock_events')->where('reserve_id', $reserve->id)
                 ->sum('quantity');
+            $purchased = (int) DB::table('npc_supply_purchases')->where('product_id', $productId)
+                ->sum('quantity');
             $consumed = (int) DB::table('production_jobs')->where('input_product_id', $productId)
+                ->where(function ($query): void {
+                    $query->whereNull('input_source')->orWhere('input_source', 'depot');
+                })
                 ->sum('input_quantity');
+            $consumedOwned = (int) DB::table('production_jobs')->where('input_product_id', $productId)
+                ->where('input_source', 'owned')->sum('input_quantity');
+            $ownedInventory = (int) DB::table('player_inventory')->where('product_id', $productId)
+                ->sum('quantity');
             $latest = DB::table('seed_restock_events')->where('reserve_id', $reserve->id)
                 ->orderByDesc('id')->value('id');
 
@@ -125,9 +134,14 @@ class WheatSeedRestock
                 'reserveRemaining' => (int) $reserve->remaining_quantity,
                 'depotAvailable' => (int) $depot->available_quantity,
                 'restockedUnits' => $restocked,
+                'purchasedUnits' => $purchased,
                 'consumedInJobs' => $consumed,
+                'consumedOwnedSeeds' => $consumedOwned,
+                'ownedInventoryUnits' => $ownedInventory,
                 'reconciles' => (int) $reserve->remaining_quantity === (int) $reserve->initial_quantity - $restocked
-                    && (int) $depot->available_quantity === (int) $reserve->depot_initial_quantity + $restocked - $consumed,
+                    && (int) $depot->available_quantity === (int) $reserve->depot_initial_quantity
+                        + $restocked - $consumed - $purchased
+                    && $purchased === $consumedOwned + $ownedInventory,
                 'latestRestockId' => $latest === null ? null : (int) $latest,
             ];
         });

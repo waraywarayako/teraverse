@@ -47,29 +47,56 @@ class NpcSupplyService
 
     public function purchaseWheat(User $buyer, int $quantity, string $requestKey): object
     {
+        return $this->purchase($buyer, 'wheat', $quantity, $requestKey);
+    }
+
+    public function purchaseWheatSeeds(User $buyer, int $quantity, string $requestKey): object
+    {
+        return $this->purchase($buyer, 'wheat-seed', $quantity, $requestKey);
+    }
+
+    private function purchase(User $buyer, string $code, int $quantity, string $requestKey): object
+    {
         if ($quantity < 1 || $quantity > 1_000 || ! preg_match('/^[A-Za-z0-9_-]{8,80}$/', $requestKey)) {
             throw new RuntimeException('Invalid NPC supply purchase.');
         }
+        $productId = DB::table('market_products')->where('code', $code)->value('id');
+        if ($productId === null) {
+            throw new RuntimeException('NPC supply product is missing.');
+        }
 
         try {
-            return DB::transaction(function () use ($buyer, $quantity, $requestKey): object {
-                $existing = $this->replayedPurchase($buyer, $quantity, $requestKey);
+            return DB::transaction(function () use ($buyer, $code, $productId, $quantity, $requestKey): object {
+                $existing = $this->replayedPurchase($buyer, $productId, $quantity, $requestKey);
                 if ($existing !== null) {
                     return $existing;
                 }
 
-                $wheatProductId = DB::table('market_products')->where('code', 'wheat')->value('id');
-                $supply = DB::table('npc_supplies')->where('product_id', $wheatProductId)->lockForUpdate()->first();
+                $supply = DB::table('npc_supplies')->where('product_id', $productId)->lockForUpdate()->first();
+                $existing = $this->replayedPurchase($buyer, $productId, $quantity, $requestKey, true);
+                if ($existing !== null) {
+                    return $existing;
+                }
                 if ($supply === null || (int) $supply->available_quantity < $quantity) {
-                    throw new RuntimeException('NPC wheat stock is exhausted.');
+                    throw new RuntimeException($code === 'wheat'
+                        ? 'NPC wheat stock is exhausted.' : 'NPC wheat seed stock is exhausted.');
                 }
                 $unitPriceTG = (int) $supply->unit_price_tg;
                 if ($unitPriceTG < 1 || $unitPriceTG > 1_000_000) {
-                    throw new RuntimeException('Invalid NPC wheat price.');
+                    throw new RuntimeException('Invalid NPC supply price.');
+                }
+                if ($code === 'wheat-seed') {
+                    $seedUnits = config('game.wheat_seed_input_units');
+                    $seedCostTG = config('game.wheat_seed_cost_tg');
+                    if (! is_int($seedUnits) || $seedUnits < 1 || ! is_int($seedCostTG)
+                        || $unitPriceTG * $seedUnits !== $seedCostTG) {
+                        throw new RuntimeException('Wheat seed price does not match the production recipe.');
+                    }
                 }
                 $totalTG = $unitPriceTG * $quantity;
                 $buyerAccount = DB::table('tg_accounts')->where('account_key', 'player:'.$buyer->id.':starter')->first();
-                $systemAccount = DB::table('tg_accounts')->where('account_key', 'system:npc-wheat:starter')->first();
+                $systemAccount = DB::table('tg_accounts')->where('account_key', $code === 'wheat'
+                    ? 'system:npc-wheat:starter' : 'system:npc-wheat-seed:starter')->first();
                 if ($buyerAccount === null || $systemAccount === null) {
                     throw new RuntimeException('NPC supply TG account is missing.');
                 }
@@ -86,8 +113,18 @@ class NpcSupplyService
                 if ($inventory === null) {
                     throw new RuntimeException('Player inventory is unavailable.');
                 }
-                $this->capacity->assertCanReceive((int) $inventory->quantity, $quantity,
-                    (int) $inventory->buy_reserved_quantity);
+                if ($code === 'wheat') {
+                    $this->capacity->assertCanReceive((int) $inventory->quantity, $quantity,
+                        (int) $inventory->buy_reserved_quantity);
+                } else {
+                    $limit = config('game.wheat_seed_inventory_capacity');
+                    if (! is_int($limit) || $limit < 1 || $limit > 1_000_000) {
+                        throw new RuntimeException('Invalid wheat seed inventory capacity.');
+                    }
+                    if ((int) $inventory->quantity + (int) $inventory->buy_reserved_quantity > $limit - $quantity) {
+                        throw new RuntimeException('Wheat seed inventory capacity exceeded.');
+                    }
+                }
                 $updatedInventory = DB::table('player_inventory')->where('id', $inventory->id)
                     ->where('quantity', $inventory->quantity)
                     ->where('buy_reserved_quantity', $inventory->buy_reserved_quantity)
@@ -106,22 +143,23 @@ class NpcSupplyService
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                $this->ledger->post('npc:wheat:purchase:'.$purchaseId, 'npc-wheat-supply', [
-                    $buyerAccount->id => -$totalTG,
-                    $systemAccount->id => $totalTG,
-                ], 'npc-wheat-supply-1');
+                $this->ledger->post('npc:'.$code.':purchase:'.$purchaseId,
+                    $code === 'wheat' ? 'npc-wheat-supply' : 'npc-wheat-seed-supply', [
+                        $buyerAccount->id => -$totalTG,
+                        $systemAccount->id => $totalTG,
+                    ], $code === 'wheat' ? 'npc-wheat-supply-1' : 'npc-wheat-seed-supply-1');
 
                 $updatedSupply = DB::table('npc_supplies')->where('id', $supply->id)
                     ->where('available_quantity', $supply->available_quantity)
                     ->update(['available_quantity' => (int) $supply->available_quantity - $quantity, 'updated_at' => now()]);
                 if ($updatedSupply !== 1) {
-                    throw new RuntimeException('NPC wheat stock changed during purchase.');
+                    throw new RuntimeException('NPC supply stock changed during purchase.');
                 }
 
                 return DB::table('npc_supply_purchases')->where('id', $purchaseId)->first();
             }, attempts: 3);
         } catch (UniqueConstraintViolationException $exception) {
-            $existing = $this->replayedPurchase($buyer, $quantity, $requestKey);
+            $existing = $this->replayedPurchase($buyer, $productId, $quantity, $requestKey);
             if ($existing !== null) {
                 return $existing;
             }
@@ -130,11 +168,14 @@ class NpcSupplyService
         }
     }
 
-    private function replayedPurchase(User $buyer, int $quantity, string $requestKey): ?object
+    private function replayedPurchase(User $buyer, int $productId, int $quantity, string $requestKey,
+        bool $lock = false): ?object
     {
-        $existing = DB::table('npc_supply_purchases')->where('buyer_user_id', $buyer->id)
-            ->where('request_key', $requestKey)->first();
-        if ($existing !== null && (int) $existing->quantity !== $quantity) {
+        $query = DB::table('npc_supply_purchases')->where('buyer_user_id', $buyer->id)
+            ->where('request_key', $requestKey);
+        $existing = ($lock ? $query->lockForUpdate() : $query)->first();
+        if ($existing !== null && ((int) $existing->quantity !== $quantity
+            || (int) $existing->product_id !== $productId)) {
             throw new RuntimeException('Supply request key was reused with different terms.');
         }
 

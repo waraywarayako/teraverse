@@ -23,6 +23,8 @@ Route::post('/play/land/starter/renew', [BrowserEconomyController::class, 'renew
 Route::middleware(['auth:web', 'throttle:10,1'])->group(function (): void {
     Route::post('/play/supply/wheat/purchase', [BrowserEconomyController::class, 'purchaseWheat'])
         ->name('play.supply.purchase');
+    Route::post('/play/supply/wheat-seeds/purchase', [BrowserEconomyController::class, 'purchaseWheatSeeds'])
+        ->name('play.supply.seeds.purchase');
     Route::post('/play/production/jobs', [BrowserEconomyController::class, 'startJob'])
         ->name('play.production.start');
     Route::post('/play/production/jobs/{job}/complete', [BrowserEconomyController::class, 'completeJob'])

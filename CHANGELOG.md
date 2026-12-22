@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — player-owned wheat seeds
+
+- Added authenticated finite-depot seed purchases with a 1,000-unit player seed inventory cap, owner-scoped inventory state and a local `/play` purchase form. Production now consumes owned seeds first: the 5 TG seed cost is paid at purchase, so an owned-seed job charges 45 TG at start; the direct-depot path remains 50 TG. Jobs record `owned` or `depot` input provenance, and seed stock reconciliation includes purchases, owned inventory and both consumption paths. Real-money features remain disabled.
+
 ## Unreleased — finite local wheat seed restock
 
 - Added a 1,000,000-unit reserve behind the existing wheat-seed depot. A local-only operator command can move at most 100,000 units per request into a depot capped at 200,000, with an exact idempotency key, reason, rules version and durable after-balances. A read-only command reconciles reserve, depot, restock and production consumption totals. No automatic or production administrator restock path is enabled.

@@ -81,6 +81,7 @@
                 <p>Reserved starter TG: <strong>{{ number_format($reservedTG) }}</strong></p>
                 <p>Reward-eligible TG: <strong>0</strong></p>
                 <p>Wheat in inventory: <strong>{{ number_format($wheatQuantity) }}</strong></p>
+                <p>Owned wheat seeds: <strong>{{ number_format($ownedSeedQuantity) }}</strong></p>
                 @if ($starterPlot !== null)
                     <p>Starter plot: <strong>{{ $starterPlot['terrain'] }}</strong> in {{ $starterPlot['territory'] }} at ({{ $starterPlot['x'] }}, {{ $starterPlot['y'] }}). Initial rent-free period through {{ $starterPlot['freeRentUntilUtc'] }} UTC.</p>
                     <p>Land rent paid through <strong>{{ $starterPlot['rentPaidUntilUtc'] }} UTC</strong>. Standing: <strong>{{ $starterPlot['rentStanding'] }}</strong>. Renewal costs {{ $starterPlot['rentTerms']['costTG'] }} test TG for {{ $starterPlot['rentTerms']['days'] }} days. After {{ $starterPlot['rentTerms']['graceDays'] }} days of grace, new wheat jobs pause until renewal. Rent is never charged automatically.</p>
@@ -137,15 +138,27 @@
                         <p>The depot is out of wheat.</p>
                     @endif
                 </section>
+                <section class="panel" aria-labelledby="seed-supply-heading">
+                    <h2 id="seed-supply-heading">Buy wheat seeds</h2>
+                    <p>{{ number_format($wheatSeedSupply['availableQuantity']) }} seeds in the finite depot at {{ $wheatSeedSupply['unitPriceTG'] }} TG each. You own {{ number_format($ownedSeedQuantity) }} / {{ number_format($seedInventoryCapacity) }}.</p>
+                    @if ($wheatSeedSupply['availableQuantity'] > 0 && $ownedSeedQuantity < $seedInventoryCapacity)
+                        <form method="post" action="{{ route('play.supply.seeds.purchase') }}">
+                            @csrf
+                            <input type="hidden" name="requestKey" value="{{ $requestKey }}">
+                            <label>Quantity <input name="quantity" type="number" min="1" max="{{ min(1000, $wheatSeedSupply['availableQuantity'], $seedInventoryCapacity - $ownedSeedQuantity) }}" value="1" required></label>
+                            <button type="submit">Buy wheat seeds</button>
+                        </form>
+                    @endif
+                </section>
                 <section class="panel" aria-labelledby="workers-heading">
                     <h2 id="workers-heading">Grow wheat</h2>
-                    <p>One job consumes {{ $recipe['inputQuantity'] }} wheat seed from the finite depot and costs {{ $recipe['costTG'] }} TG total ({{ $recipe['inputCostTG'] }} TG for seed). It produces {{ $recipe['outputQuantity'] }} wheat after {{ $recipe['durationMinutes'] }} minutes.</p>
-                    <p>{{ number_format($wheatSeedSupply['availableQuantity']) }} wheat seed units remain in the depot. New jobs pause if seeds run out.</p>
+                    <p>One job consumes {{ $recipe['inputQuantity'] }} wheat seed. It costs {{ $recipe['ownedStartCostTG'] }} TG when you own the seed, or {{ $recipe['costTG'] }} TG when the server draws from the depot. The seed costs {{ $recipe['inputCostTG'] }} TG when purchased. Output: {{ $recipe['outputQuantity'] }} wheat after {{ $recipe['durationMinutes'] }} minutes.</p>
+                    <p>{{ number_format($wheatSeedSupply['availableQuantity']) }} wheat seed units remain in the depot. New jobs pause only when you have no seeds and the depot is empty.</p>
                     @foreach ($workers as $worker)
                         @php($tool = $equipmentBySlot[$worker->starter_slot] ?? null)
                         <div class="row">
                             <strong>Worker {{ $worker->starter_slot }}</strong> — {{ $worker->state }}; hand hoe: {{ $tool?->state ?? 'missing' }}
-                            @if ($worker->state === 'idle' && $tool?->code === 'hand-hoe' && $tool?->state === 'usable' && $wheatSeedSupply['availableQuantity'] >= $recipe['inputQuantity'])
+                            @if ($worker->state === 'idle' && $tool?->code === 'hand-hoe' && $tool?->state === 'usable' && ($ownedSeedQuantity >= $recipe['inputQuantity'] || $wheatSeedSupply['availableQuantity'] >= $recipe['inputQuantity']))
                                 <form method="post" action="{{ route('play.production.start') }}">
                                     @csrf
                                     <input type="hidden" name="workerId" value="{{ $worker->id }}">
@@ -161,7 +174,7 @@
                 <h2 id="jobs-heading">Recent wheat jobs</h2>
                 @forelse ($jobs as $job)
                     <div class="row">
-                        <strong>Job #{{ $job->id }}</strong> — {{ $job->status }}; ready {{ $job->ready_at }} UTC; seed used: {{ $job->input_quantity ?? 'legacy' }}.
+                        <strong>Job #{{ $job->id }}</strong> — {{ $job->status }}; ready {{ $job->ready_at }} UTC; seed used: {{ $job->input_quantity ?? 'legacy' }} ({{ $job->input_source ?? 'legacy' }}).
                         @if ($job->canComplete)
                             <form method="post" action="{{ route('play.production.complete', $job->id) }}">
                                 @csrf

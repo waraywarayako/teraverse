@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Economy\MarketService;
+use App\Economy\NpcSupplyService;
 use App\Economy\StarterPlotLease;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
@@ -277,6 +278,35 @@ class MySqlMarketConcurrencyTest extends TestCase
         ]);
     }
 
+    public function test_two_workers_cannot_consume_the_same_owned_seed(): void
+    {
+        $farmer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($farmer);
+        $production = app(WheatProductionService::class);
+        $production->grantStarterWorkers($farmer);
+        app(StarterPlotLease::class)->grant($farmer);
+        app(NpcSupplyService::class)->purchaseWheatSeeds($farmer, 1, 'race-owned-buy-1');
+        $seedProductId = DB::table('market_products')->where('code', 'wheat-seed')->value('id');
+        DB::table('npc_supplies')->where('product_id', $seedProductId)
+            ->update(['available_quantity' => 0]);
+        $workers = DB::table('production_workers')->where('owner_user_id', $farmer->id)
+            ->orderBy('starter_slot')->pluck('id');
+
+        $starts = $this->runConcurrentBuys([
+            [$farmer, 'race-owned-job-1', (int) $workers[0], 0],
+            [$farmer, 'race-owned-job-2', (int) $workers[1], 0],
+        ], 'production-start-seed');
+
+        $this->assertSame(['seed-exhausted', 'started'], collect($starts)->pluck('status')->sort()->values()->all());
+        $this->assertDatabaseCount('production_jobs', 1);
+        $this->assertDatabaseHas('production_jobs', ['input_source' => 'owned', 'cost_tg' => 45]);
+        $this->assertDatabaseHas('player_inventory', [
+            'owner_user_id' => $farmer->id, 'product_id' => $seedProductId, 'quantity' => 0,
+        ]);
+        $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
     public function test_concurrent_duplicate_lease_renewal_charges_virtual_tg_once(): void
     {
         $farmer = User::factory()->create();
@@ -300,7 +330,7 @@ class MySqlMarketConcurrencyTest extends TestCase
 
     public function test_capacity_migration_backfills_existing_open_buy_orders(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 20, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 21, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
 
         $buyer = User::factory()->create();
