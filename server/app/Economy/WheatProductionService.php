@@ -73,6 +73,16 @@ class WheatProductionService
                     throw new RuntimeException('Worker is already busy.');
                 }
 
+                $plot = DB::table('plot_leases as lease')->join('plots as plot', 'plot.id', '=', 'lease.plot_id')
+                    ->where('lease.owner_user_id', $user->id)
+                    ->where('lease.status', 'active')
+                    ->where('lease.starts_at', '<=', now('UTC'))
+                    ->where('plot.terrain', 'farmland')
+                    ->orderBy('lease.id')->lockForUpdate()->first(['plot.id']);
+                if ($plot === null) {
+                    throw new RuntimeException('An active owned farmland lease is required.');
+                }
+
                 $productId = DB::table('market_products')->where('code', 'wheat')->value('id');
                 $free = DB::table('tg_accounts')->where('account_key', 'player:'.$user->id.':starter')->first();
                 $operations = DB::table('tg_accounts')->where('account_key', 'system:wheat-production:starter')->first();
@@ -85,6 +95,7 @@ class WheatProductionService
                     'owner_user_id' => $user->id,
                     'worker_id' => $workerId,
                     'product_id' => $productId,
+                    'plot_id' => $plot->id,
                     'recipe_key' => $recipe['recipeKey'],
                     'request_key' => $requestKey,
                     'output_quantity' => $recipe['outputQuantity'],

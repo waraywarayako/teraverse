@@ -9,8 +9,9 @@
 
 ## Unreleased — starter farmland lease foundation
 
+- Required active owned farmland for new wheat jobs and stored the plot ID; older jobs keep null plot IDs. A suspended lease blocks new starts without charging TG, while already-started jobs can finish. The rent-free date does not auto-expire a lease.
 - Allocated one distinct farmland coordinate and initial seven-day rent-free lease record atomically with player registration; backfilled existing accounts in the additive migration.
-- Exposed the current player's starter plot on the local `/play` panel and a scoped read API. No rent collection, lease renewal, map rendering or production gate is active yet.
+- Exposed the current player's starter plot on the local `/play` panel and a scoped read API. No rent collection or lease renewal is active yet.
 
 ## Unreleased — durable due-job check history
 

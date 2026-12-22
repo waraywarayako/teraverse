@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Economy\StarterPlotLease;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -31,6 +32,7 @@ class ProductionStatusCommandTest extends TestCase
         $ledger->issueStarter($player);
         $production = app(WheatProductionService::class);
         $production->grantStarterWorkers($player);
+        app(StarterPlotLease::class)->grant($player);
         $workerId = DB::table('production_workers')->where('owner_user_id', $player->id)->value('id');
         $job = $production->start($player, (int) $workerId, 'status-wheat-0001');
         $postings = DB::table('tg_postings')->count();

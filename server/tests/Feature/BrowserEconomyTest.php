@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Economy\MarketReviewerRoles;
+use App\Economy\StarterPlotLease;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -21,6 +22,7 @@ class BrowserEconomyTest extends TestCase
         $ledger = app(TerraGoldLedger::class);
         $ledger->issueStarter($player);
         app(WheatProductionService::class)->grantStarterWorkers($player);
+        app(StarterPlotLease::class)->grant($player);
         $workerId = DB::table('production_workers')->where('owner_user_id', $player->id)->value('id');
         $this->actingAs($player, 'web');
 

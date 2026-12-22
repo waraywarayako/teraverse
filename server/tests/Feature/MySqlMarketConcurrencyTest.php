@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Economy\MarketService;
+use App\Economy\StarterPlotLease;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -211,6 +212,7 @@ class MySqlMarketConcurrencyTest extends TestCase
         app(TerraGoldLedger::class)->issueStarter($farmer);
         $production = app(WheatProductionService::class);
         $production->grantStarterWorkers($farmer);
+        app(StarterPlotLease::class)->grant($farmer);
         $workerId = DB::table('production_workers')->where('owner_user_id', $farmer->id)->value('id');
         $job = $production->start($farmer, (int) $workerId, 'recovery-job-'.bin2hex(random_bytes(4)));
         DB::table('production_jobs')->where('id', $job->id)->update(['ready_at' => now()->subMinute()]);
@@ -231,7 +233,7 @@ class MySqlMarketConcurrencyTest extends TestCase
 
     public function test_capacity_migration_backfills_existing_open_buy_orders(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 15, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 16, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
 
         $buyer = User::factory()->create();

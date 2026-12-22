@@ -110,6 +110,7 @@ class ProductionController extends Controller
             'Worker is already busy.', 'Production job is not ready.',
             'Insufficient Terra Gold balance.', 'Production request key was reused with different terms.',
             'Wheat inventory capacity exceeded.',
+            'An active owned farmland lease is required.',
         ], true)) {
             return response()->json(['message' => $exception->getMessage()], 409);
         }
@@ -117,12 +118,13 @@ class ProductionController extends Controller
         throw $exception;
     }
 
-    /** @return array{id: int, workerId: int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
+    /** @return array{id: int, workerId: int, plotId: ?int, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
     private function publicJob(object $job): array
     {
         return [
             'id' => (int) $job->id,
             'workerId' => (int) $job->worker_id,
+            'plotId' => $job->plot_id === null ? null : (int) $job->plot_id,
             'recipeKey' => $job->recipe_key,
             'status' => $job->status,
             'costTG' => (int) $job->cost_tg,

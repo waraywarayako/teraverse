@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Economy\OfflineProductionReport;
+use App\Economy\StarterPlotLease;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -21,6 +22,7 @@ class BrowserOfflineReportTest extends TestCase
         $ledger->issueStarter($player);
         $production = app(WheatProductionService::class);
         $production->grantStarterWorkers($player);
+        app(StarterPlotLease::class)->grant($player);
         $workers = DB::table('production_workers')->where('owner_user_id', $player->id)
             ->orderBy('starter_slot')->pluck('id');
         $first = $production->start($player, (int) $workers[0], 'offline-first-0001');
@@ -78,6 +80,7 @@ class BrowserOfflineReportTest extends TestCase
         foreach ([$player, $other] as $user) {
             $ledger->issueStarter($user);
             app(WheatProductionService::class)->grantStarterWorkers($user);
+            app(StarterPlotLease::class)->grant($user);
         }
         $production = app(WheatProductionService::class);
         $playerWorker = DB::table('production_workers')->where('owner_user_id', $player->id)->value('id');

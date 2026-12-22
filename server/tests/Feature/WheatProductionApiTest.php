@@ -101,6 +101,45 @@ class WheatProductionApiTest extends TestCase
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
+    public function test_new_wheat_jobs_require_active_owned_farmland_and_record_the_plot(): void
+    {
+        $token = $this->register('plot-gated-farmer@example.com');
+        $farmer = User::where('email', 'plot-gated-farmer@example.com')->firstOrFail();
+        $plotId = DB::table('plot_leases')->where('owner_user_id', $farmer->id)->value('plot_id');
+        $workers = DB::table('production_workers')->where('owner_user_id', $farmer->id)
+            ->orderBy('starter_slot')->pluck('id');
+        DB::table('plot_leases')->where('plot_id', $plotId)
+            ->update(['free_rent_until' => now('UTC')->subDay()]);
+
+        Auth::forgetGuards();
+        $first = $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workers[0], 'requestKey' => 'plot-job-first',
+        ])->assertOk()->assertJsonPath('job.plotId', $plotId);
+        $jobId = $first->json('job.id');
+        $this->assertDatabaseHas('production_jobs', ['id' => $jobId, 'plot_id' => $plotId]);
+        $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
+
+        DB::table('plot_leases')->where('plot_id', $plotId)->update(['status' => 'suspended']);
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workers[1], 'requestKey' => 'plot-job-second',
+        ])->assertStatus(409)->assertJsonPath('message', 'An active owned farmland lease is required.');
+        $this->assertDatabaseCount('production_jobs', 1);
+        $this->assertDatabaseHas('production_workers', ['id' => $workers[1], 'state' => 'idle']);
+        $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
+
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs', [
+            'workerId' => $workers[0], 'requestKey' => 'plot-job-first',
+        ])->assertOk()->assertJsonPath('job.id', $jobId);
+        $this->travel(10)->minutes();
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/production/jobs/'.$jobId.'/complete')->assertOk()
+            ->assertJsonPath('job.plotId', $plotId);
+        $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
     public function test_insufficient_tg_rolls_back_job_and_worker_state(): void
     {
         config()->set('game.starter_tg', 20);

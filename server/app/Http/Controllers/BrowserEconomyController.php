@@ -59,6 +59,7 @@ class BrowserEconomyController extends Controller
             return $this->knownFailure($exception, [
                 'Worker not found for player.', 'Worker is already busy.',
                 'Insufficient Terra Gold balance.', 'Production request key was reused with different terms.',
+                'An active owned farmland lease is required.',
             ]);
         }
 
