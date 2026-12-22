@@ -1,6 +1,25 @@
 # PROGRESS
 
-## 2026-12-21 UTC — Codex, ring-query index experiment
+## 2026-12-22 UTC — Codex, local browser economy test flow
+
+Branch: `main`; last verified feature commit: `1f6cc513bda6a6f70c0a092602f86450976f3d58` (`Show bounded wallet activity in local play test`). This session also pushed `a8c09d7` (browser session foundation) and `9925a81` (browser wheat/worker controls) after the ring-query research note `bede246`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). `origin/main` matched each pushed feature commit when checked. Verify the final handoff commit and clean tree before continuing.
+
+Milestone A and B remain **in progress**; Milestone C's 2D world is unstarted. The local/testing-only `http://127.0.0.1:8000/play` page now registers/logs in with Laravel's session and CSRF-protected forms, issues the same capped 100,000 starter TG and two workers as API registration without creating a bearer token, and shows wallet, wheat inventory, finite depot stock, workers and recent jobs. Authenticated forms buy wheat, start a timed `grow-wheat` job and collect it after server time using the existing transactional services and idempotency keys. The last 10 owner-scoped TG postings show the actual charges. Logout invalidates the session; market role administrators cannot use the player panel. The existing API mutation routes still require bearer tokens. There is no map, lease, business, player order route, payment or withdrawal UI.
+
+Files changed across the three feature commits: `server/app/Economy/{PlayerRegistration,TerraGoldLedger}.php`, `server/app/Http/Controllers/{AuthController,BrowserAuthController,BrowserEconomyController}.php`, `server/resources/views/play.blade.php`, `server/routes/web.php`, `server/tests/Feature/{BrowserAuthTest,BrowserEconomyTest}.php`, `README.md`, `server/README.md`, `CHANGELOG.md`, and `docs/{API,ARCHITECTURE,SECURITY,TESTING}.md`. This final handoff updates `docs/{PROGRESS,NEXT_TASKS,DECISIONS,KNOWN_ISSUES}.md`. No dependency or schema was added.
+
+Verification on this machine:
+
+- `cd server; php artisan test --compact --filter=BrowserAuthTest` — 3 passed, 50 assertions after the final bearer-boundary assertion; isolated MySQL focused rerun also passed 3/50. The full suites after session auth were SQLite 68 total, 60 passed, 8 MySQL-only skipped, 769 assertions, and isolated MySQL 68 passed/847 assertions.
+- `cd server; php artisan test --compact --filter=BrowserEconomyTest` — after wheat controls, SQLite and guarded isolated MySQL each passed 2 tests/54 assertions. Full SQLite then passed 62 tests with 8 MySQL-only skips/825 assertions; full isolated MySQL passed 70 tests/903 assertions. After adding recent wallet activity, focused SQLite and isolated MySQL each passed 3 tests/63 assertions. No full-suite rerun was needed after the final read-only method and focused verification.
+- `cd server; php vendor/bin/pint --test --format agent` — passed after formatting the edited controller outside the managed filesystem sandbox, which reports PHP workspace files unwritable. `php artisan route:list --path=play --except-vendor` showed 7 browser routes. `git diff --check` passed.
+- Live loopback `GET /play` returned HTTP 200, and `POST /play/login` without a CSRF token returned 419 while a temporary local Laravel server was running. The server was stopped after the check. No browser visual/layout or low-end performance test has run.
+
+Owner check: run `cd server; php artisan serve --host=127.0.0.1 --port=8000`, open `http://127.0.0.1:8000/play`, register with a unique test email and 12-character password, buy 1 wheat (starter TG should fall from 100,000 to 99,990), start one worker job (to 99,940), wait 10 minutes, refresh and collect 100 wheat (inventory 101). The **Recent wallet activity** section should show the 10 TG depot charge and 50 TG production charge. Sign out and in; state should persist. Alternatively run `php artisan schedule:work` in a second terminal and let the due job settle automatically. Use only local test data. See `README.md` and `docs/TESTING.md`.
+
+Next action: extend the local browser test flow with an offline production summary, then build the authoritative starter lease/plot and input-aware production foundation before a 2D map. Continue market readiness, administrator bootstrap and reviewed enforcement before any player order route. Ring scanning remains manual until a target-workload and false-positive study. Real payments/withdrawals remain disabled.
+
+## 2026-12-22 UTC — Codex, ring-query index experiment
 
 Branch: `main`; starting and last verified commit: `b6a0d7dc8a65cf7c0d4a10dca07c903b7aff5027`. A proposed `(product_id, created_at)` market-fill index was tested in SQLite and the isolated `terraverse_codex_test` MySQL schema, then removed before this documentation commit because MySQL did not choose it in the representative sample. No application or migration change remains from the experiment. Real payments and withdrawals remain disabled.
 
