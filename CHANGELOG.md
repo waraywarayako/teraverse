@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — local browser session foundation
+
+- Added local-only CSRF-protected registration, login, logout and starter-wallet display at `/play`, sharing the server's capped registration logic without creating a browser bearer token.
+- Kept the existing bearer-only API mutation boundary. This page is an account test flow, not the playable world.
+
 ## Unreleased — wheat batch calibration report
 
 - Added a read-only operator command comparing the current wheat recipe charge and settled market history with hypothetical one-batch sale outcomes at the market bounds, depot price and observed volume-weighted price.

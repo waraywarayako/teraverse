@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Economy\MarketReviewerRoles;
+use App\Economy\PlayerRegistration;
 use App\Economy\TerraGoldLedger;
-use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +18,7 @@ class AuthController extends Controller
 {
     public function __construct(
         private readonly TerraGoldLedger $ledger,
-        private readonly WheatProductionService $production,
+        private readonly PlayerRegistration $registration,
         private readonly MarketReviewerRoles $reviewerRoles,
     ) {}
 
@@ -39,13 +39,9 @@ class AuthController extends Controller
         /** @var array{user: User, token: string} $created */
         try {
             $created = DB::transaction(function () use ($validated): array {
-                $user = User::create([
-                    'name' => $validated['name'],
-                    'email' => $validated['email'],
-                    'password' => Hash::make($validated['password']),
-                ]);
-                $this->ledger->issueStarter($user);
-                $this->production->grantStarterWorkers($user);
+                $user = $this->registration->register(
+                    $validated['name'], $validated['email'], $validated['password'],
+                );
 
                 return [
                     'user' => $user,

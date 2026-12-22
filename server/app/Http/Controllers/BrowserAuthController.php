@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Economy\MarketReviewerRoles;
+use App\Economy\PlayerRegistration;
+use App\Economy\TerraGoldLedger;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use OverflowException;
+
+class BrowserAuthController extends Controller
+{
+    public function __construct(
+        private readonly PlayerRegistration $registration,
+        private readonly TerraGoldLedger $ledger,
+        private readonly MarketReviewerRoles $roles,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $this->ensureLocal();
+        /** @var ?User $user */
+        $user = $request->user('web');
+        $this->denyRoleAdmin($user);
+
+        return view('play', [
+            'user' => $user,
+            'availableTG' => $user === null ? 0 : $this->ledger->starterBalance($user),
+            'reservedTG' => $user === null ? 0 : $this->ledger->reservedStarterBalance($user),
+        ]);
+    }
+
+    public function register(Request $request): RedirectResponse
+    {
+        $this->ensureLocal();
+        abort_if(Auth::guard('web')->check(), 403);
+        if (array_diff(array_keys($request->except('_token')), ['name', 'email', 'password', 'password_confirmation']) !== []) {
+            return back()->withErrors(['register' => 'Unexpected request fields.']);
+        }
+        $this->normalizeEmail($request);
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:12', 'confirmed'],
+        ]);
+
+        try {
+            $user = $this->registration->register(
+                $validated['name'], $validated['email'], $validated['password'],
+            );
+        } catch (OverflowException) {
+            return back()->withErrors(['register' => 'Registration is temporarily unavailable.']);
+        }
+
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('play.index');
+    }
+
+    public function login(Request $request): RedirectResponse
+    {
+        $this->ensureLocal();
+        abort_if(Auth::guard('web')->check(), 403);
+        if (array_diff(array_keys($request->except('_token')), ['email', 'password']) !== []) {
+            return back()->withErrors(['login' => 'Unexpected request fields.']);
+        }
+        $this->normalizeEmail($request);
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email:rfc'],
+            'password' => ['required', 'string'],
+        ]);
+        $user = User::where('email', $validated['email'])->first();
+        if ($user === null || ! Hash::check($validated['password'], $user->password)
+            || $this->roles->has($user, MarketReviewerRoles::ROLE_ADMIN)) {
+            return back()->withErrors(['login' => 'Invalid credentials.']);
+        }
+
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('play.index');
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        $this->ensureLocal();
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('play.index');
+    }
+
+    private function ensureLocal(): void
+    {
+        abort_unless(app()->environment('local', 'testing'), 404);
+    }
+
+    private function denyRoleAdmin(?User $user): void
+    {
+        if ($user !== null && $this->roles->has($user, MarketReviewerRoles::ROLE_ADMIN)) {
+            abort(403);
+        }
+    }
+
+    private function normalizeEmail(Request $request): void
+    {
+        $email = $request->input('email');
+        if (is_string($email)) {
+            $request->merge(['email' => Str::lower(trim($email))]);
+        }
+    }
+}

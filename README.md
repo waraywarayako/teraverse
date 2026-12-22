@@ -32,6 +32,8 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 `setup:server` creates a local ignored `.env` and SQLite database if absent, generates an app key if needed, then runs migrations. It refuses non-local or non-SQLite settings. API routes are under `/api/auth`, `/api/wallet/statement`, `/api/market/wheat`, `/api/supply/wheat` and `/api/production`; see [API](docs/API.md). The Laravel server is still a foundation slice, not a production deployment.
 
+For a browser test of registration and the starter wallet, open `http://127.0.0.1:8000/play` after starting Laravel. Register with a unique email and a password of at least 12 characters, confirm the page shows 100,000 starter TG, sign out, then sign in again. This local-only page uses a server session and CSRF-protected forms; it creates no browser bearer token. Wheat purchases and production controls are the next browser slice. The existing API still requires bearer tokens for game mutations.
+
 Run `npm run calibrate:market` to compare the current Laravel wheat bounds against the seeded agriculture-sector price proxy. The report is a benchmark, not an approved wheat pricing rule. The CLI can produce reproducible JSON or CSV:
 
 ```powershell
