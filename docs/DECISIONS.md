@@ -1,5 +1,7 @@
 # DECISIONS
 
+- 2026-12-22: Track local player-facing wheat completion notices with a durable per-job acknowledgment table instead of a last-visit timestamp. This avoids missing jobs that complete out of job-ID order or within the same timestamp second. Show at most 20 oldest unseen completed jobs plus a `hasMore` signal; accept only explicit, CSRF-protected acknowledgments of completed jobs owned by the current player. Keep replay idempotent and leave production, inventory and TG unchanged. This is an unseen-completion notice, not proof that the player was offline.
+
 - 2026-12-22: Add a read-only `production:status` operator command over persisted `grow-wheat` jobs. Distinguish immediately ready jobs from future and retry-waiting jobs using the same due-time condition as settlement, show a bounded recent completion count and oldest ready timestamp, and expose no player IDs. Do not settle jobs or infer scheduler uptime from this report.
 
 - 2026-12-22: Use Laravel's existing `web` session and CSRF middleware for a local/testing-only first-party economy test page at `/play`. Share capped registration and two-worker grant through `PlayerRegistration`; do not issue a browser bearer token. Regenerate the session on registration/login, invalidate it on logout, throttle forms and deny market role administrators. Keep the bearer-only API mutation routes unchanged. This enables owner testing without claiming a production-ready browser game.
