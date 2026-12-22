@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Economy\MarketReviewerRoles;
 use App\Economy\NpcSupplyService;
+use App\Economy\OfflineProductionReport;
 use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +17,7 @@ class BrowserEconomyController extends Controller
         private readonly NpcSupplyService $supply,
         private readonly WheatProductionService $production,
         private readonly MarketReviewerRoles $roles,
+        private readonly OfflineProductionReport $offlineReport,
     ) {}
 
     public function purchaseWheat(Request $request): RedirectResponse
@@ -81,6 +83,31 @@ class BrowserEconomyController extends Controller
 
         return redirect()->route('play.index')->with('status',
             'Completed wheat job #'.$completed->id.'.');
+    }
+
+    public function acknowledgeReport(Request $request): RedirectResponse
+    {
+        $user = $this->player($request);
+        if (array_diff(array_keys($request->except('_token')), ['jobIds']) !== []) {
+            return back()->withErrors(['action' => 'Unexpected request fields.']);
+        }
+        $validated = $request->validate([
+            'jobIds' => ['required', 'array', 'min:1', 'max:20'],
+            'jobIds.*' => ['required', 'integer', 'distinct', 'min:1'],
+        ]);
+        try {
+            $count = $this->offlineReport->acknowledge(
+                $user, array_map('intval', $validated['jobIds']),
+            );
+        } catch (RuntimeException $exception) {
+            return $this->knownFailure($exception, [
+                'Invalid production report job selection.',
+                'Completed production job not found for player.',
+            ]);
+        }
+
+        return redirect()->route('play.index')->with('status',
+            'Marked '.$count.' completed wheat jobs as seen.');
     }
 
     private function player(Request $request): User

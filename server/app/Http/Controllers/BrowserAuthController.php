@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Economy\MarketReviewerRoles;
 use App\Economy\NpcSupplyService;
+use App\Economy\OfflineProductionReport;
 use App\Economy\PlayerRegistration;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
@@ -26,6 +27,7 @@ class BrowserAuthController extends Controller
         private readonly MarketReviewerRoles $roles,
         private readonly NpcSupplyService $supply,
         private readonly WheatProductionService $production,
+        private readonly OfflineProductionReport $offlineReport,
     ) {}
 
     public function index(Request $request): View
@@ -58,6 +60,7 @@ class BrowserAuthController extends Controller
                 ->where('owner_user_id', $user->id)->orderBy('starter_slot')->get()->all(),
             'jobs' => $jobs,
             'walletEntries' => $user === null ? [] : $this->ledger->recentEntries($user),
+            'offlineReport' => $user === null ? null : $this->offlineReport->unseen($user),
             'requestKey' => Str::random(20),
         ]);
     }

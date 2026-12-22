@@ -36,6 +36,8 @@ For a browser test of the current economy flow, open `http://127.0.0.1:8000/play
 
 To inspect the scheduler backlog without changing jobs, run `cd server; php artisan production:status`. After starting a job, `future` should increase; after its ready time without a scheduler, `ready` should increase. Completion moves it out of `pending` and into `completedLast24Hours`.
 
+Completed wheat jobs also appear under **New production completions** on `/play` until you click **Mark these completions seen**. The acknowledgment survives sign-out and does not change inventory or TG. Existing completed jobs appear the first time this feature is used.
+
 Run `npm run calibrate:market` to compare the current Laravel wheat bounds against the seeded agriculture-sector price proxy. The report is a benchmark, not an approved wheat pricing rule. The CLI can produce reproducible JSON or CSV:
 
 ```powershell

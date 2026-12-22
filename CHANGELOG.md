@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — durable wheat completion notices
+
+- Added a bounded local browser report of completed wheat jobs not yet acknowledged by that player, with an explicit idempotent seen action that persists across sessions.
+- The notice path changes no job completion, inventory, TG or real-money state.
+
 ## Unreleased — read-only wheat job backlog
 
 - Added `production:status` to report future, due, retry-waiting and recently completed wheat jobs without changing production or TG state.

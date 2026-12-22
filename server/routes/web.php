@@ -22,4 +22,6 @@ Route::middleware(['auth:web', 'throttle:10,1'])->group(function (): void {
         ->name('play.production.start');
     Route::post('/play/production/jobs/{job}/complete', [BrowserEconomyController::class, 'completeJob'])
         ->whereNumber('job')->name('play.production.complete');
+    Route::post('/play/offline-report/acknowledge', [BrowserEconomyController::class, 'acknowledgeReport'])
+        ->name('play.offline-report.acknowledge');
 });

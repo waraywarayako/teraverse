@@ -126,6 +126,26 @@
                 @endforelse
                 <p class="muted">Refresh this page to see completed jobs. Due jobs can also settle while the local Laravel schedule runner is active.</p>
             </section>
+            @if (count($offlineReport['jobs']) > 0)
+                <section class="panel" aria-labelledby="offline-heading">
+                    <h2 id="offline-heading">New production completions</h2>
+                    <p>{{ number_format($offlineReport['totalOutputQuantity']) }} wheat completed in the {{ count($offlineReport['jobs']) }} jobs shown below.</p>
+                    <form method="post" action="{{ route('play.offline-report.acknowledge') }}">
+                        @csrf
+                        @foreach ($offlineReport['jobs'] as $completedJob)
+                            <div class="row">
+                                Job #{{ $completedJob['id'] }}: +{{ number_format($completedJob['outputQuantity']) }} wheat
+                                <span class="muted">({{ $completedJob['completedAt'] }} UTC)</span>
+                                <input type="hidden" name="jobIds[]" value="{{ $completedJob['id'] }}">
+                            </div>
+                        @endforeach
+                        @if ($offlineReport['hasMore'])
+                            <p class="muted">More completed jobs will appear after these are marked seen.</p>
+                        @endif
+                        <button type="submit">Mark these completions seen</button>
+                    </form>
+                </section>
+            @endif
             <section class="panel" aria-labelledby="activity-heading">
                 <h2 id="activity-heading">Recent wallet activity</h2>
                 @forelse ($walletEntries as $entry)
