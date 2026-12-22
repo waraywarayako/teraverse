@@ -1,5 +1,7 @@
 # DECISIONS
 
+- 2026-12-22: Add a read-only `production:status` operator command over persisted `grow-wheat` jobs. Distinguish immediately ready jobs from future and retry-waiting jobs using the same due-time condition as settlement, show a bounded recent completion count and oldest ready timestamp, and expose no player IDs. Do not settle jobs or infer scheduler uptime from this report.
+
 - 2026-12-22: Use Laravel's existing `web` session and CSRF middleware for a local/testing-only first-party economy test page at `/play`. Share capped registration and two-worker grant through `PlayerRegistration`; do not issue a browser bearer token. Regenerate the session on registration/login, invalidate it on logout, throttle forms and deny market role administrators. Keep the bearer-only API mutation routes unchanged. This enables owner testing without claiming a production-ready browser game.
 - 2026-12-22: Allow local browser forms to call the existing finite wheat depot and server-timed wheat production services under a player web session. Validate submitted quantity, worker ID and request key, keep price, cost, output and ready time server-authoritative, and show bounded recent owner-scoped TG postings for audit. Do not expose player market orders or real-money actions.
 

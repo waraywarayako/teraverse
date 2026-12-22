@@ -1,5 +1,17 @@
 # PROGRESS
 
+## 2026-12-22 UTC — Codex, read-only wheat production backlog
+
+Branch: `main`; last verified feature commit: `c49ab7ad37ce059d6ce2e3833d7d9f22a0905ea5` (`Report wheat production backlog without settling jobs`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`); the feature commit was pushed and `origin/main` refreshed. Verify the final handoff commit and working tree before continuing.
+
+Milestone A and B remain **in progress**. Added `php artisan production:status`, a read-only JSON report of wheat jobs that are future, immediately ready, waiting for retry, or completed in the last 24 hours. It includes the oldest immediately ready timestamp but no player identifiers. It neither settles jobs nor proves that a scheduler process is operating. A local command run returned zeros for all counts on 2026-12-22. The local `/play` browser economy test panel from the preceding feature commits remains available; Milestone C's 2D world is unstarted. Real payments and withdrawals remain disabled.
+
+Files changed in the feature commit: `server/app/Economy/WheatProductionStatus.php`, `server/routes/console.php`, `server/tests/Feature/ProductionStatusCommandTest.php`, `README.md`, `server/README.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md` and `docs/TESTING.md`. This handoff commit updates `docs/{PROGRESS,NEXT_TASKS,DECISIONS,KNOWN_ISSUES}.md`. No schema, dependency or existing settlement rule changed.
+
+Verification: `cd server; php artisan test --compact --filter=ProductionStatusCommandTest` passed 1 test/19 assertions on SQLite and guarded isolated `terraverse_codex_test` MySQL. Full SQLite `php artisan test --compact` passed 64 tests, skipped 8 MySQL-only tests, 853 assertions. Full isolated MySQL passed 72 tests/931 assertions. `php vendor/bin/pint --test --format agent` and `git diff --check` passed. `php artisan production:status` on the ignored local database returned `pending=0`, `ready=0`, `waitingForRetry=0`, `future=0` and `completedLast24Hours=0`. No scheduler process was started by this command.
+
+Owner check: after starting a wheat job at `http://127.0.0.1:8000/play`, run `cd server; php artisan production:status`. Expect `future` to increase. After its 10-minute ready time without `schedule:work`, expect `ready` to increase. After using **Collect wheat** or running the schedule worker, expect `pending` to fall and `completedLast24Hours` to increase. Use only local test data. Next: a durable per-player offline production summary and monitored schedule runner, then starter plot/lease and input-aware production. Market readiness and reviewed administration remain gates before a player order route.
+
 ## 2026-12-22 UTC — Codex, local browser economy test flow
 
 Branch: `main`; last verified feature commit: `1f6cc513bda6a6f70c0a092602f86450976f3d58` (`Show bounded wallet activity in local play test`). This session also pushed `a8c09d7` (browser session foundation) and `9925a81` (browser wheat/worker controls) after the ring-query research note `bede246`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). `origin/main` matched each pushed feature commit when checked. Verify the final handoff commit and clean tree before continuing.
