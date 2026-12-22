@@ -1,5 +1,23 @@
 # PROGRESS
 
+## 2026-12-21 UTC — Codex, wheat batch calibration and preliminary ring cost
+
+Branch: `main`; last verified code commit: `3af703d22d43bbbf7d3c25b31d80d81a7644832e` (`Add read-only wheat batch calibration report`), based on prior verified remote head `dee9d521dc76c8938c6cbb2085e8d1ee75268434`. The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Check the final handoff commit, remote head and working tree before continuing.
+
+Milestone A foundation and Milestone B Economic Simulation Sandbox remain **in progress**; Milestone C playable browser world is unstarted. Added operator-only `php artisan market:calibrate-wheat --days=30`. It reads the current wheat production recipe, finite depot price, virtual sale tax and market fee, and 1–30 UTC days of actual settled-fill history. It reports sample one-batch sales at the published minimum/maximum, depot price and observed volume-weighted price when available. The report flags out-of-band references and fee-rounding cases that cannot settle. `afterRecipeCostTG` includes only the existing recipe charge, not land, inputs, equipment, wages, utilities, transport, unsold inventory or demand. It does not alter prices, trades, TG or real-money settings. The existing Node agriculture proxy remains separate.
+
+A preliminary, rollback-only ring-query benchmark used the isolated `terraverse_codex_test` MySQL database: 300 synthetic users, 600 orders and 30,000 fills forming 100 three-account cycles. The read-only ring query returned 100 candidates in 1,560.15 ms on this machine; `EXPLAIN` showed a materialized edge aggregate with temporary table/filesort and a `market_fills_product_id_foreign` lookup. Counts for the synthetic users, orders and fills were zero after rollback. This is one local sample, not target-volume validation or a false-positive study. The ring report remains manual and read-only; persistence or scheduling was deferred.
+
+Files changed in the feature commit: `server/app/Economy/WheatMarketCalibration.php`, `server/routes/console.php`, `server/tests/Feature/WheatMarketCalibrationCommandTest.php`, `server/README.md`, `docs/GAME_RULES.md`, `docs/TESTING.md` and `CHANGELOG.md`. This handoff commit updates `docs/PROGRESS.md`, `docs/NEXT_TASKS.md`, `docs/DECISIONS.md` and `docs/KNOWN_ISSUES.md`. No dependency, schema, player order route, payment or withdrawal change was made.
+
+Verification on this machine:
+
+- `cd server; php artisan test --compact --filter=WheatMarketCalibrationCommandTest` — 2 passed, 26 assertions.
+- `cd server; php artisan test --compact` — SQLite: 65 total, 57 passed, 8 MySQL-only skipped, 721 assertions. With `DB_CONNECTION=mysql`, `DB_DATABASE=terraverse_codex_test` and loopback test credentials: 65 passed, 799 assertions. Both full suites had 0 failures.
+- `cd server; php vendor/bin/pint --test --format agent` and `git diff --check` — passed. The PHP test runner's file-readable check failed inside the managed filesystem sandbox even though the files existed; rerunning outside that sandbox passed. This was a runner permission issue, not a test failure.
+
+Next action: benchmark/optimize the ring SQL at an agreed target volume and measure legitimate supply-chain candidates before deciding on review storage or scheduling. Extend wheat cost calibration with actual land, labor, inputs, equipment and demand as those systems are built; do not infer fair prices from the starter recipe alone. Complete production administrator bootstrap, governed enforcement/release, broader concurrency and authorization review, then first-party browser session/CSRF and Milestone C. See `NEXT_TASKS.md` and `KNOWN_ISSUES.md`.
+
 ## 2026-12-21 UTC — Codex, read-only three-account wheat cycle report
 
 Branch: `main`; feature commit: `70ce5b2` (`Report candidate circular wheat trades`), based on verified remote commit `3f6c13fb3cf514d3152774c18667f4a3e80e7054` (`Document governed market role administration`). The owner authorized normal pushes to `origin` (`https://github.com/waraywarayako/teraverse.git`). Verify final documentation commit, remote head and clean tree before continuing.

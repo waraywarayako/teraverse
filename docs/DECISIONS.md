@@ -1,5 +1,8 @@
 # DECISIONS
 
+- 2026-12-21: Add a read-only operator wheat calibration report using the current starter recipe, finite depot price, published tax/fee and actual settled-fill history. Quote one recipe batch at reference prices with the market's integer half-up charge rounding, mark references outside the current band and impossible rounded settlements, and leave empty history empty. Label the result after the recipe charge, not business profit; land, inputs, equipment, labor, utilities, transport and demand are absent. Do not change the provisional market band or any live rule from this report.
+- 2026-12-21: Keep the three-account ring monitor manual and read-only after a preliminary isolated MySQL sample took about 1.56 seconds at 30,000 synthetic fills with temporary edge materialization/filesort. The synthetic data was rolled back. Require a target-volume benchmark and legitimate-supply-chain review before durable cases or scheduling; a candidate never triggers enforcement.
+
 - 2026-12-20: Canonical rules remain `TERRAVERSE_GAME_CONCEPT.md`. The Word companion and map are illustrative; no conflict was found. No design change to either source was made.
 - 2026-12-20: Use a dependency-free Node ES module for the first runnable aggregate sandbox because TypeScript/Vue/Phaser/Laravel packages are absent from the starter and no package installation was verified. This is a provisional implementation choice, not a framework switch; the intended client/server boundaries remain in `ARCHITECTURE.md`.
 - 2026-12-20: Keep the current dashboard on loopback only. It has no accounts or role system and is strictly a local development tool.
