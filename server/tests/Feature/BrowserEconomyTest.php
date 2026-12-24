@@ -28,7 +28,9 @@ class BrowserEconomyTest extends TestCase
 
         $this->get('/play')->assertOk()->assertSee('Buy wheat')->assertSee('Start wheat job')
             ->assertSee('hand hoe: usable')->assertSee('wheat seed units remain')
-            ->assertSee('100,000');
+            ->assertSee('100,000')
+            ->assertSee('2 TG hand-hoe upkeep, 3 TG worker labor and 40 TG general operations')
+            ->assertSee('used 0 times');
         $purchase = ['quantity' => 5, 'requestKey' => 'browser-buy-0001'];
         $this->post('/play/supply/wheat/purchase', $purchase)->assertRedirect('/play');
         $this->post('/play/supply/wheat/purchase', $purchase)->assertRedirect('/play');
@@ -42,7 +44,8 @@ class BrowserEconomyTest extends TestCase
         $jobId = DB::table('production_jobs')->where('owner_user_id', $player->id)->value('id');
         $this->assertDatabaseCount('production_jobs', 1);
         $this->assertSame(99_900, $ledger->starterBalance($player));
-        $this->get('/play')->assertOk()->assertSee('busy')->assertDontSee('Collect wheat');
+        $this->get('/play')->assertOk()->assertSee('busy')->assertSee('used 1 time ')
+            ->assertSee('including 2 TG tool upkeep and 3 TG labor')->assertDontSee('Collect wheat');
         $this->from('/play')->post('/play/production/jobs/'.$jobId.'/complete')
             ->assertRedirect('/play')->assertSessionHasErrors('action');
         $this->assertDatabaseHas('production_jobs', ['id' => $jobId, 'status' => 'pending']);

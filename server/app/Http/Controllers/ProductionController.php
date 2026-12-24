@@ -38,12 +38,13 @@ class ProductionController extends Controller
         $jobs = DB::table('production_jobs')->where('owner_user_id', $user->id)
             ->orderByDesc('id')->limit(20)->get()->map(fn (object $job): array => $this->publicJob($job))->all();
         $equipment = DB::table('player_equipment')->where('owner_user_id', $user->id)
-            ->orderBy('starter_slot')->get(['id', 'starter_slot', 'code', 'state'])
+            ->orderBy('starter_slot')->get(['id', 'starter_slot', 'code', 'state', 'use_count'])
             ->map(fn (object $item): array => [
                 'id' => (int) $item->id,
                 'starterSlot' => (int) $item->starter_slot,
                 'code' => $item->code,
                 'state' => $item->state,
+                'useCount' => (int) $item->use_count,
             ])->all();
         $wheatProductId = DB::table('market_products')->where('code', 'wheat')->value('id');
         $inventory = DB::table('player_inventory')->where('owner_user_id', $user->id)
@@ -140,7 +141,7 @@ class ProductionController extends Controller
         throw $exception;
     }
 
-    /** @return array{id: int, workerId: int, plotId: ?int, equipmentId: ?int, inputProductId: ?int, inputQuantity: ?int, inputCostTG: ?int, inputSource: ?string, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
+    /** @return array{id: int, workerId: int, plotId: ?int, equipmentId: ?int, inputProductId: ?int, inputQuantity: ?int, inputCostTG: ?int, inputSource: ?string, toolUpkeepCostTG: ?int, laborCostTG: ?int, expenseRulesVersion: ?string, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */
     private function publicJob(object $job): array
     {
         return [
@@ -152,6 +153,9 @@ class ProductionController extends Controller
             'inputQuantity' => $job->input_quantity === null ? null : (int) $job->input_quantity,
             'inputCostTG' => $job->input_cost_tg === null ? null : (int) $job->input_cost_tg,
             'inputSource' => $job->input_source,
+            'toolUpkeepCostTG' => $job->tool_upkeep_cost_tg === null ? null : (int) $job->tool_upkeep_cost_tg,
+            'laborCostTG' => $job->labor_cost_tg === null ? null : (int) $job->labor_cost_tg,
+            'expenseRulesVersion' => $job->expense_rules_version,
             'recipeKey' => $job->recipe_key,
             'status' => $job->status,
             'costTG' => (int) $job->cost_tg,

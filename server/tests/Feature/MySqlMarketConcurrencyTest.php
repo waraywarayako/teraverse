@@ -227,7 +227,9 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertSame('completed', $completions[0]['status']);
         $this->assertDatabaseHas('player_inventory', ['owner_user_id' => $farmer->id, 'quantity' => 100]);
         $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'idle']);
-        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 45]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 40]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-tool-upkeep:starter', 'balance_tg' => 2]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-labor:starter', 'balance_tg' => 3]);
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:npc-wheat-seed:starter', 'balance_tg' => 5]);
         $this->assertDatabaseCount('production_jobs', 1);
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
@@ -256,6 +258,35 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertDatabaseHas('npc_supplies', ['product_id' => $seedProductId, 'available_quantity' => 0]);
         $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:npc-wheat-seed:starter', 'balance_tg' => 5]);
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
+    public function test_concurrent_starts_post_tool_and_labor_expenses_once_per_job(): void
+    {
+        $farmer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($farmer);
+        $production = app(WheatProductionService::class);
+        $production->grantStarterWorkers($farmer);
+        app(StarterPlotLease::class)->grant($farmer);
+        $workers = DB::table('production_workers')->where('owner_user_id', $farmer->id)
+            ->orderBy('starter_slot')->pluck('id');
+
+        $starts = $this->runConcurrentBuys([
+            [$farmer, 'expense-race-job-1', (int) $workers[0], 0],
+            [$farmer, 'expense-race-job-2', (int) $workers[1], 0],
+        ], 'production-start-seed');
+
+        $this->assertSame(['started', 'started'], collect($starts)->pluck('status')->all());
+        $this->assertDatabaseCount('production_jobs', 2);
+        $this->assertSame(2, DB::table('production_jobs')->where('expense_rules_version', 'wheat-expense-1')
+            ->where('tool_upkeep_cost_tg', 2)->where('labor_cost_tg', 3)->count());
+        $this->assertSame([1, 1], DB::table('player_equipment')->where('owner_user_id', $farmer->id)
+            ->orderBy('starter_slot')->pluck('use_count')->map(fn ($uses): int => (int) $uses)->all());
+        $this->assertSame(99_900, app(TerraGoldLedger::class)->starterBalance($farmer));
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 80]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-tool-upkeep:starter', 'balance_tg' => 4]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-labor:starter', 'balance_tg' => 6]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:npc-wheat-seed:starter', 'balance_tg' => 10]);
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
@@ -330,7 +361,7 @@ class MySqlMarketConcurrencyTest extends TestCase
 
     public function test_capacity_migration_backfills_existing_open_buy_orders(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 22, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 23, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
 
         $buyer = User::factory()->create();

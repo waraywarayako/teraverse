@@ -37,7 +37,7 @@ class WheatProductionService
         }
     }
 
-    /** @return array{recipeKey: string, outputQuantity: int, costTG: int, ownedStartCostTG: int, durationMinutes: int, inputProduct: string, inputQuantity: int, inputCostTG: int, rulesVersion: string} */
+    /** @return array{recipeKey: string, outputQuantity: int, costTG: int, ownedStartCostTG: int, generalOperationsCostTG: int, toolUpkeepCostTG: int, laborCostTG: int, expenseRulesVersion: string, durationMinutes: int, inputProduct: string, inputQuantity: int, inputCostTG: int, rulesVersion: string} */
     public function recipe(): array
     {
         $costTG = config('game.wheat_production_cost_tg');
@@ -46,6 +46,9 @@ class WheatProductionService
         $seedUnits = config('game.wheat_seed_input_units');
         $seedCostTG = config('game.wheat_seed_cost_tg');
         $rulesVersion = config('game.wheat_production_rules_version');
+        $toolUpkeepTG = config('game.wheat_tool_upkeep_cost_tg');
+        $laborTG = config('game.wheat_labor_cost_tg');
+        $expenseRulesVersion = config('game.wheat_expense_rules_version');
         if (! is_int($costTG) || $costTG < 1 || $costTG > 1_000_000
             || ! is_int($output) || $output < 1 || $output > 1_000_000
             || ! is_int($minutes) || $minutes < 1 || $minutes > 1440
@@ -54,12 +57,22 @@ class WheatProductionService
             || ! is_string($rulesVersion) || $rulesVersion === '') {
             throw new RuntimeException('Invalid wheat production rules.');
         }
+        $operationsTG = $costTG - $seedCostTG;
+        if (! is_int($toolUpkeepTG) || $toolUpkeepTG < 0 || ! is_int($laborTG) || $laborTG < 0
+            || $toolUpkeepTG + $laborTG > $operationsTG
+            || ! is_string($expenseRulesVersion) || $expenseRulesVersion === '') {
+            throw new RuntimeException('Invalid wheat tool and labor expense rules.');
+        }
 
         return [
             'recipeKey' => 'grow-wheat',
             'outputQuantity' => $output,
             'costTG' => $costTG,
-            'ownedStartCostTG' => $costTG - $seedCostTG,
+            'ownedStartCostTG' => $operationsTG,
+            'generalOperationsCostTG' => $operationsTG - $toolUpkeepTG - $laborTG,
+            'toolUpkeepCostTG' => $toolUpkeepTG,
+            'laborCostTG' => $laborTG,
+            'expenseRulesVersion' => $expenseRulesVersion,
             'durationMinutes' => $minutes,
             'inputProduct' => 'wheat-seed',
             'inputQuantity' => $seedUnits,
@@ -139,7 +152,10 @@ class WheatProductionService
                 $free = DB::table('tg_accounts')->where('account_key', 'player:'.$user->id.':starter')->first();
                 $operations = DB::table('tg_accounts')->where('account_key', 'system:wheat-production:starter')->first();
                 $seedAccount = DB::table('tg_accounts')->where('account_key', 'system:npc-wheat-seed:starter')->first();
-                if ($productId === null || $free === null || $operations === null || $seedAccount === null) {
+                $toolUpkeepAccount = DB::table('tg_accounts')->where('account_key', 'system:wheat-tool-upkeep:starter')->first();
+                $laborAccount = DB::table('tg_accounts')->where('account_key', 'system:wheat-labor:starter')->first();
+                if ($productId === null || $free === null || $operations === null || $seedAccount === null
+                    || $toolUpkeepAccount === null || $laborAccount === null) {
                     throw new RuntimeException('Wheat production accounts are missing.');
                 }
 
@@ -158,6 +174,9 @@ class WheatProductionService
                     'request_key' => $requestKey,
                     'output_quantity' => $recipe['outputQuantity'],
                     'cost_tg' => $startCostTG,
+                    'tool_upkeep_cost_tg' => $recipe['toolUpkeepCostTG'],
+                    'labor_cost_tg' => $recipe['laborCostTG'],
+                    'expense_rules_version' => $recipe['expenseRulesVersion'],
                     'rules_version' => $recipe['rulesVersion'],
                     'ready_at' => $startedAt->copy()->addMinutes($recipe['durationMinutes']),
                     'next_attempt_at' => null,
@@ -166,13 +185,13 @@ class WheatProductionService
                     'created_at' => $startedAt,
                     'updated_at' => $startedAt,
                 ]);
-                $postings = [
+                $postings = array_filter([
                     $free->id => -$startCostTG,
-                    $operations->id => $recipe['ownedStartCostTG'],
-                ];
-                if (! $useOwnedSeed) {
-                    $postings[$seedAccount->id] = $recipe['inputCostTG'];
-                }
+                    $operations->id => $recipe['generalOperationsCostTG'],
+                    $toolUpkeepAccount->id => $recipe['toolUpkeepCostTG'],
+                    $laborAccount->id => $recipe['laborCostTG'],
+                    $seedAccount->id => $useOwnedSeed ? 0 : $recipe['inputCostTG'],
+                ], fn (int $delta): bool => $delta !== 0);
                 $this->ledger->post('production:job:'.$jobId, 'wheat-production-cost',
                     $postings, $recipe['rulesVersion']);
                 $updatedSeedStock = $useOwnedSeed
@@ -184,9 +203,12 @@ class WheatProductionService
                         ->where('available_quantity', $seedSupply->available_quantity)
                         ->update(['available_quantity' => (int) $seedSupply->available_quantity - $recipe['inputQuantity'],
                             'updated_at' => now()]);
+                $updatedTool = DB::table('player_equipment')->where('id', $equipment->id)
+                    ->where('use_count', $equipment->use_count)
+                    ->update(['use_count' => (int) $equipment->use_count + 1, 'updated_at' => now()]);
                 $updated = DB::table('production_workers')->where('id', $workerId)
                     ->where('state', 'idle')->update(['state' => 'busy', 'updated_at' => now()]);
-                if ($updatedSeedStock !== 1 || $updated !== 1) {
+                if ($updatedSeedStock !== 1 || $updatedTool !== 1 || $updated !== 1) {
                     throw new RuntimeException('Worker changed during production start.');
                 }
 

@@ -51,7 +51,9 @@ class WheatProductionApiTest extends TestCase
         $this->assertSame('2026-12-20 10:10:00', $started->json('job.readyAt'));
         $farmer = User::where('email', 'farmer@example.com')->firstOrFail();
         $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
-        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 45]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 40]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-tool-upkeep:starter', 'balance_tg' => 2]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-labor:starter', 'balance_tg' => 3]);
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:npc-wheat-seed:starter', 'balance_tg' => 5]);
         $seedProductId = DB::table('market_products')->where('code', 'wheat-seed')->value('id');
         $this->assertDatabaseHas('production_jobs', [

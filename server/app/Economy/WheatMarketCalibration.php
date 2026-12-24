@@ -95,6 +95,10 @@ class WheatMarketCalibration
                 'recipeChargeTG' => $recipe['costTG'],
                 'seedCostTG' => $recipe['inputCostTG'],
                 'operationsChargeTG' => $recipe['ownedStartCostTG'],
+                'recipeToolUpkeepTG' => $recipe['toolUpkeepCostTG'],
+                'recipeLaborTG' => $recipe['laborCostTG'],
+                'recipeGeneralOperationsTG' => $recipe['generalOperationsCostTG'],
+                'hypotheticalToolLaborIsAdditional' => true,
                 'landRentTGPerTerm' => $rent['costTG'],
                 'landRentDaysPerTerm' => $rent['days'],
                 'batchesPerRentTerm' => $batchesPerRentTerm,
@@ -111,6 +115,7 @@ class WheatMarketCalibration
             'depot' => $depot,
             'seedDepot' => $this->supply->wheatSeeds(),
             'paidRentActivity' => $this->paidRentActivity($periodDays),
+            'recordedJobExpenses' => $this->recordedJobExpenses($periodDays),
             'observedFills' => [
                 'fillCount' => $fillCount,
                 'volume' => $volume,
@@ -120,6 +125,33 @@ class WheatMarketCalibration
                 'weightedUnitPriceTG' => $weightedPrice,
             ],
             'batchQuotes' => $quotes,
+        ];
+    }
+
+    /** @return array{jobsStarted: int, toolUpkeepTG: int, laborTG: int, toolUpkeepMilliTGPerJob: ?int, laborMilliTGPerJob: ?int, expenseRulesVersions: list<string>, starterToolUses: int, starterToolsUsed: int} */
+    private function recordedJobExpenses(int $periodDays): array
+    {
+        $from = now('UTC')->startOfDay()->subDays($periodDays - 1);
+        $rows = DB::table('production_jobs')->where('recipe_key', 'grow-wheat')
+            ->whereNotNull('expense_rules_version')->where('created_at', '>=', $from)
+            ->groupBy('expense_rules_version')->orderBy('expense_rules_version')
+            ->get(['expense_rules_version', DB::raw('COUNT(*) as jobs'),
+                DB::raw('SUM(tool_upkeep_cost_tg) as tool_tg'), DB::raw('SUM(labor_cost_tg) as labor_tg')]);
+        $jobs = (int) $rows->sum('jobs');
+        $toolTG = (int) $rows->sum('tool_tg');
+        $laborTG = (int) $rows->sum('labor_tg');
+        $tools = DB::table('player_equipment')->where('code', 'hand-hoe')->where('use_count', '>', 0)
+            ->selectRaw('COUNT(*) as tools, COALESCE(SUM(use_count), 0) as uses')->first();
+
+        return [
+            'jobsStarted' => $jobs,
+            'toolUpkeepTG' => $toolTG,
+            'laborTG' => $laborTG,
+            'toolUpkeepMilliTGPerJob' => $jobs === 0 ? null : intdiv($toolTG * 1000, $jobs),
+            'laborMilliTGPerJob' => $jobs === 0 ? null : intdiv($laborTG * 1000, $jobs),
+            'expenseRulesVersions' => $rows->pluck('expense_rules_version')->values()->all(),
+            'starterToolUses' => (int) $tools->uses,
+            'starterToolsUsed' => (int) $tools->tools,
         ];
     }
 

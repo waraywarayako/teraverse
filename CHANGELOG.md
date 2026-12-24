@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — versioned wheat tool and labor expenses
+
+- New wheat jobs (`wheat-production-4`, expense rules `wheat-expense-1`) split the unchanged 45 TG operations charge into explicit zero-sum postings: 2 TG hand-hoe upkeep, 3 TG worker labor and 40 TG general operations, each to its own system account. The total stays 50 TG (direct depot seed) or 45 TG (owned seed). Each job records its tool/labor amounts and expense version; each hand hoe records a measured use count, backfilled from earlier jobs. The API, local `/play` tester and read-only calibration report show the split and recorded totals. These are provisional simulated allocations, not measured costs; no tool wear, wage contract, payment or withdrawal is added.
+
 ## Unreleased — observed paid-rent wheat activity
 
 - The read-only wheat calibration report now aggregates up to 500 recently completed paid starter-land terms and the wheat jobs actually started on their plots during those terms. It reports paid rent, job count and per-term/per-job ratios without exposing players or treating the sample as a pricing rule. Added date/plot indexes for the bounded lookup.

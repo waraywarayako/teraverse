@@ -66,7 +66,9 @@ class OwnedWheatSeedTest extends TestCase
         ]);
         $this->assertSame(99_900, app(TerraGoldLedger::class)->starterBalance($farmer));
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:npc-wheat-seed:starter', 'balance_tg' => 10]);
-        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 90]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 80]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-tool-upkeep:starter', 'balance_tg' => 4]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-labor:starter', 'balance_tg' => 6]);
         $stock = app(WheatSeedRestock::class)->status();
         $this->assertSame(0, $stock['consumedInJobs']);
         $this->assertSame(2, $stock['consumedOwnedSeeds']);

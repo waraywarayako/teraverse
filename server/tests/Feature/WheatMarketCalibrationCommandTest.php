@@ -27,9 +27,11 @@ class WheatMarketCalibrationCommandTest extends TestCase
         $this->assertSame(30, $report['periodDays']);
         $this->assertSame('market-3', $report['marketRulesVersion']);
         $this->assertSame(['recipeKey' => 'grow-wheat', 'outputQuantity' => 100,
-            'costTG' => 50, 'ownedStartCostTG' => 45, 'durationMinutes' => 10, 'inputProduct' => 'wheat-seed',
+            'costTG' => 50, 'ownedStartCostTG' => 45, 'generalOperationsCostTG' => 40,
+            'toolUpkeepCostTG' => 2, 'laborCostTG' => 3, 'expenseRulesVersion' => 'wheat-expense-1',
+            'durationMinutes' => 10, 'inputProduct' => 'wheat-seed',
             'inputQuantity' => 1, 'inputCostTG' => 5,
-            'rulesVersion' => 'wheat-production-3'], $report['recipe']);
+            'rulesVersion' => 'wheat-production-4'], $report['recipe']);
         $this->assertSame(10, $report['depot']['unitPriceTG']);
         $this->assertSame(100_000, $report['seedDepot']['availableQuantity']);
         $this->assertSame(5, $report['seedDepot']['unitPriceTG']);
@@ -40,12 +42,19 @@ class WheatMarketCalibrationCommandTest extends TestCase
         ], $report['paidRentActivity']);
         $this->assertSame([
             'recipeChargeTG' => 50, 'seedCostTG' => 5, 'operationsChargeTG' => 45,
+            'recipeToolUpkeepTG' => 2, 'recipeLaborTG' => 3, 'recipeGeneralOperationsTG' => 40,
+            'hypotheticalToolLaborIsAdditional' => true,
             'landRentTGPerTerm' => 100, 'landRentDaysPerTerm' => 7,
             'batchesPerRentTerm' => null, 'landRentMilliTGPerBatch' => null,
             'toolCostTGPerBatch' => null, 'laborCostTGPerBatch' => null,
             'scenarioCostMilliTGPerBatch' => null, 'scenarioInputsProvided' => false,
             'stillUnpriced' => ['utilities', 'transport', 'storage', 'spoilage', 'unsold stock'],
         ], $report['costScenario']);
+        $this->assertSame([
+            'jobsStarted' => 0, 'toolUpkeepTG' => 0, 'laborTG' => 0,
+            'toolUpkeepMilliTGPerJob' => null, 'laborMilliTGPerJob' => null,
+            'expenseRulesVersions' => [], 'starterToolUses' => 0, 'starterToolsUsed' => 0,
+        ], $report['recordedJobExpenses']);
         $this->assertSame(0, $report['observedFills']['fillCount']);
         $this->assertNull($report['observedFills']['weightedUnitPriceTG']);
         $this->assertCount(3, $report['batchQuotes']);
