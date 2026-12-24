@@ -1,5 +1,17 @@
 # PROGRESS
 
+## 2026-12-24 UTC — Claude Code, hand-hoe wear and prepaid repair
+
+Branch: `main`; started from synced `fe7d6ab` (`Post versioned wheat tool and labor expenses`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.
+
+Milestones A and B remain **in progress**. Each starter hand hoe now lasts `starter_tool_durability_uses` = 20 jobs (rules `starter-tool-1`); new jobs use `wheat-production-5`. A job start adds one use of wear and records its existing 2 TG upkeep against that hoe. Job totals stay 50 TG, or 45 TG with an owned seed. A worn hoe blocks a new start before any charge. An explicit repair for an idle worker resets wear and moves only that hoe's set-aside upkeep from `system:wheat-tool-upkeep:starter` to `system:wheat-tool-repair:starter`; the player is not charged. `/play`, the production API and `market:calibrate-wheat` (`toolMaintenance`, with a `reconciles` check) show it.
+
+Also fixed a bug found during the browser check: `/play/world` polling shared one per-user rate counter with player actions. With a busy worker it polls 12 times a minute, above the 10-per-minute action limit, so Collect, Start and other forms returned 429 while the page was open. Polling now has its own counter; limits are unchanged. The new regression test failed without the fix and passed with it.
+
+Reading gap closed: all of this file, the Word concept text and the map image were reviewed; no rule conflict with the Markdown concept was found. Visual check of signed-in `/play`, using a disposable account and throwaway SQLite database on port 8010: the busy worker walked into the field while the idle worker stayed at the shed, collection credited 100 wheat and showed the carrying state, repair changed 19 to 20 jobs left and 2 to 0 TG upkeep with 99,950 TG unchanged, and the 375-pixel layout had no horizontal overflow. Job time and the second hoe's wear were moved forward directly in that throwaway database.
+
+Verification: the F: drive was saturated by other work, so commands ran from a scratch copy of `server/` on C: with identical source and vendor files. SQLite ran as two parallel, non-overlapping parts covering all 110 tests: `php vendor/bin/phpunit --filter "Feature.(Market|MySql|Auth|Npc)"` and `php vendor/bin/phpunit --filter "Feature.(?!Market|MySql|Auth|Npc)|Tests.Unit"`; together 96 passed, 14 MySQL-only skips, 1,394 assertions. `php artisan test --compact` with process-local `DB_CONNECTION=mysql DB_DATABASE=terraverse_codex_test DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=root` and an empty password passed 110/110 with 1,537 assertions. A singular/plural wording change in the repair message came after the MySQL run and was covered by a full SQLite rerun. `php vendor/bin/pint --test --format agent` passed on `app`, `config`, `routes`, `tests` and the new migration. The additive migration was applied to the owner's local SQLite database after a backup; no data was reset, and its report shows `reconciles=true`.
+
 ## 2026-12-24 UTC — Claude Code, versioned wheat tool and labor expenses
 
 Branch: `main`; started from clean, synced `a9e7fe3` (`Refresh Claude Code implementation handoff`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.

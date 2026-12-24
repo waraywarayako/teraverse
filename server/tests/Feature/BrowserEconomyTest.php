@@ -30,7 +30,8 @@ class BrowserEconomyTest extends TestCase
             ->assertSee('hand hoe: usable')->assertSee('wheat seed units remain')
             ->assertSee('100,000')
             ->assertSee('2 TG hand-hoe upkeep, 3 TG worker labor and 40 TG general operations')
-            ->assertSee('used 0 times');
+            ->assertSee('used 0 times')->assertSee('20 of 20 jobs left before repair')
+            ->assertDontSee('Repair hand hoe');
         $purchase = ['quantity' => 5, 'requestKey' => 'browser-buy-0001'];
         $this->post('/play/supply/wheat/purchase', $purchase)->assertRedirect('/play');
         $this->post('/play/supply/wheat/purchase', $purchase)->assertRedirect('/play');
@@ -44,7 +45,7 @@ class BrowserEconomyTest extends TestCase
         $jobId = DB::table('production_jobs')->where('owner_user_id', $player->id)->value('id');
         $this->assertDatabaseCount('production_jobs', 1);
         $this->assertSame(99_900, $ledger->starterBalance($player));
-        $this->get('/play')->assertOk()->assertSee('busy')->assertSee('used 1 time ')
+        $this->get('/play')->assertOk()->assertSee('busy')->assertSee('used 1 time;')->assertDontSee('Repair hand hoe')
             ->assertSee('including 2 TG tool upkeep and 3 TG labor')->assertDontSee('Collect wheat');
         $this->from('/play')->post('/play/production/jobs/'.$jobId.'/complete')
             ->assertRedirect('/play')->assertSessionHasErrors('action');
@@ -63,6 +64,24 @@ class BrowserEconomyTest extends TestCase
             ->assertSee('Recent wallet activity')->assertSee('wheat production cost')
             ->assertSee('npc wheat supply');
         $this->assertSame([-50, -50, 100_000], array_column($ledger->recentEntries($player), 'deltaTG'));
+    }
+
+    public function test_world_view_polling_does_not_use_up_the_player_action_limit(): void
+    {
+        $player = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($player);
+        $this->actingAs($player, 'web');
+
+        for ($poll = 0; $poll < 12; $poll++) {
+            $this->getJson('/play/world')->assertOk();
+        }
+
+        $purchase = ['quantity' => 1, 'requestKey' => 'poll-limit-0001'];
+        for ($action = 0; $action < 10; $action++) {
+            $this->post('/play/supply/wheat/purchase', $purchase)->assertRedirect('/play');
+        }
+        $this->post('/play/supply/wheat/purchase', $purchase)->assertTooManyRequests();
+        $this->getJson('/play/world')->assertOk();
     }
 
     public function test_browser_can_buy_prepaid_seeds_and_start_an_owned_input_job(): void

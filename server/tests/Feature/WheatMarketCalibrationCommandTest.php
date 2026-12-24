@@ -31,7 +31,7 @@ class WheatMarketCalibrationCommandTest extends TestCase
             'toolUpkeepCostTG' => 2, 'laborCostTG' => 3, 'expenseRulesVersion' => 'wheat-expense-1',
             'durationMinutes' => 10, 'inputProduct' => 'wheat-seed',
             'inputQuantity' => 1, 'inputCostTG' => 5,
-            'rulesVersion' => 'wheat-production-4'], $report['recipe']);
+            'rulesVersion' => 'wheat-production-5'], $report['recipe']);
         $this->assertSame(10, $report['depot']['unitPriceTG']);
         $this->assertSame(100_000, $report['seedDepot']['availableQuantity']);
         $this->assertSame(5, $report['seedDepot']['unitPriceTG']);
@@ -55,6 +55,11 @@ class WheatMarketCalibrationCommandTest extends TestCase
             'toolUpkeepMilliTGPerJob' => null, 'laborMilliTGPerJob' => null,
             'expenseRulesVersions' => [], 'starterToolUses' => 0, 'starterToolsUsed' => 0,
         ], $report['recordedJobExpenses']);
+        $this->assertSame([
+            'durabilityUses' => 20, 'rulesVersion' => 'starter-tool-1', 'repairs' => 0, 'repairedUses' => 0,
+            'upkeepSpentTG' => 0, 'wornOutTools' => 0, 'upkeepHeldForToolsTG' => 0,
+            'upkeepAccountTG' => 0, 'reconciles' => true,
+        ], $report['toolMaintenance']);
         $this->assertSame(0, $report['observedFills']['fillCount']);
         $this->assertNull($report['observedFills']['weightedUnitPriceTG']);
         $this->assertCount(3, $report['batchQuotes']);

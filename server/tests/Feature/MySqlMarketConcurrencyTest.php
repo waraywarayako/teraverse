@@ -290,6 +290,35 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
+    public function test_concurrent_duplicate_tool_repair_spends_prepaid_upkeep_once(): void
+    {
+        $farmer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($farmer);
+        $production = app(WheatProductionService::class);
+        $production->grantStarterWorkers($farmer);
+        app(StarterPlotLease::class)->grant($farmer);
+        $workerId = (int) DB::table('production_workers')->where('owner_user_id', $farmer->id)
+            ->where('starter_slot', 1)->value('id');
+        $job = $production->start($farmer, $workerId, 'repair-race-job-1');
+        DB::table('production_jobs')->where('id', $job->id)->update(['ready_at' => now()->subMinute()]);
+        $production->complete($farmer, (int) $job->id);
+
+        $repairs = $this->runConcurrentBuys([
+            [$farmer, 'repair-race-key-1', (int) $job->equipment_id, 0],
+            [$farmer, 'repair-race-key-1', (int) $job->equipment_id, 0],
+        ], 'tool-repair');
+
+        $this->assertSame($repairs[0]['id'], $repairs[1]['id']);
+        $this->assertDatabaseCount('equipment_repairs', 1);
+        $this->assertDatabaseHas('player_equipment', [
+            'id' => $job->equipment_id, 'wear_uses' => 0, 'upkeep_fund_tg' => 0, 'use_count' => 1,
+        ]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-tool-upkeep:starter', 'balance_tg' => 0]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-tool-repair:starter', 'balance_tg' => 2]);
+        $this->assertSame(99_950, app(TerraGoldLedger::class)->starterBalance($farmer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
     public function test_concurrent_duplicate_seed_restock_moves_finite_stock_once(): void
     {
         $operator = User::factory()->create();
@@ -361,7 +390,7 @@ class MySqlMarketConcurrencyTest extends TestCase
 
     public function test_capacity_migration_backfills_existing_open_buy_orders(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 23, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 24, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
 
         $buyer = User::factory()->create();

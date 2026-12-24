@@ -65,5 +65,7 @@ Route::post('/land/starter/renew', [StarterPlotController::class, 'renew'])
     ->middleware(['auth:sanctum', 'throttle:5,1']);
 Route::post('/production/jobs', [ProductionController::class, 'start'])
     ->middleware(['auth:sanctum', 'throttle:10,1']);
+Route::post('/production/equipment/{equipment}/repair', [ProductionController::class, 'repair'])
+    ->whereNumber('equipment')->middleware(['auth:sanctum', 'throttle:10,1']);
 Route::post('/production/jobs/{job}/complete', [ProductionController::class, 'complete'])
     ->whereNumber('job')->middleware(['auth:sanctum', 'throttle:10,1']);

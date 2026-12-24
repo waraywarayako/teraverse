@@ -3,6 +3,7 @@
 use App\Economy\MarketService;
 use App\Economy\NpcSupplyService;
 use App\Economy\StarterPlotLease;
+use App\Economy\StarterToolMaintenance;
 use App\Economy\WheatProductionService;
 use App\Economy\WheatSeedRestock;
 use App\Models\User;
@@ -39,6 +40,9 @@ try {
             }
             echo json_encode(['id' => 0, 'status' => 'seed-exhausted']);
         }
+    } elseif ($operation === 'tool-repair') {
+        $repair = app(StarterToolMaintenance::class)->repair($user, (int) $unitPriceTG, $requestKey);
+        echo json_encode(['id' => $repair->id, 'status' => 'repaired']);
     } elseif ($operation === 'seed-restock') {
         $event = app(WheatSeedRestock::class)->restock((int) $quantity, $requestKey, 'Local stock transfer');
         echo json_encode(['id' => $event->id, 'status' => 'restocked']);

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — hand-hoe wear and prepaid repair
+
+- A starter hand hoe now wears out after 20 wheat jobs (configurable) and pauses new jobs for that worker until it is repaired. Each job's existing 2 TG upkeep is set aside for the hoe it used; an explicit repair spends that amount from the upkeep account and charges the player nothing. Job totals stay 50 TG, or 45 TG with an owned seed. The API, `/play` and the calibration report show wear, set-aside upkeep and repairs. New jobs use `wheat-production-5`; repairs use `starter-tool-1`.
+- Fixed `/play` returning "Too Many Requests" for player actions while the page was simply open: world-view polling now has its own rate-limit counter.
+
 ## Unreleased — versioned wheat tool and labor expenses
 
 - New wheat jobs (`wheat-production-4`, expense rules `wheat-expense-1`) split the unchanged 45 TG operations charge into explicit zero-sum postings: 2 TG hand-hoe upkeep, 3 TG worker labor and 40 TG general operations, each to its own system account. The total stays 50 TG (direct depot seed) or 45 TG (owned seed). Each job records its tool/labor amounts and expense version; each hand hoe records a measured use count, backfilled from earlier jobs. The API, local `/play` tester and read-only calibration report show the split and recorded totals. These are provisional simulated allocations, not measured costs; no tool wear, wage contract, payment or withdrawal is added.

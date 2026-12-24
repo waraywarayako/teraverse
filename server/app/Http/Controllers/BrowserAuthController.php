@@ -7,6 +7,7 @@ use App\Economy\NpcSupplyService;
 use App\Economy\OfflineProductionReport;
 use App\Economy\PlayerRegistration;
 use App\Economy\StarterPlotLease;
+use App\Economy\StarterToolMaintenance;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -28,6 +29,7 @@ class BrowserAuthController extends Controller
         private readonly MarketReviewerRoles $roles,
         private readonly NpcSupplyService $supply,
         private readonly WheatProductionService $production,
+        private readonly StarterToolMaintenance $tools,
         private readonly OfflineProductionReport $offlineReport,
         private readonly StarterPlotLease $plots,
     ) {}
@@ -66,8 +68,9 @@ class BrowserAuthController extends Controller
             'recipe' => $user === null ? null : $this->production->recipe(),
             'workers' => $user === null ? [] : DB::table('production_workers')
                 ->where('owner_user_id', $user->id)->orderBy('starter_slot')->get()->all(),
-            'equipmentBySlot' => $user === null ? [] : DB::table('player_equipment')
-                ->where('owner_user_id', $user->id)->get()->keyBy('starter_slot')->all(),
+            'equipmentBySlot' => $user === null ? [] : collect($this->tools->forPlayer($user))
+                ->keyBy('starterSlot')->all(),
+            'toolTerms' => $this->tools->terms(),
             'jobs' => $jobs,
             'walletEntries' => $user === null ? [] : $this->ledger->recentEntries($user),
             'offlineReport' => $user === null ? null : $this->offlineReport->unseen($user),

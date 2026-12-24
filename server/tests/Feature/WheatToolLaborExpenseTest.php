@@ -34,7 +34,7 @@ class WheatToolLaborExpenseTest extends TestCase
             ->assertJsonPath('recipe.toolUpkeepCostTG', 2)
             ->assertJsonPath('recipe.laborCostTG', 3)
             ->assertJsonPath('recipe.expenseRulesVersion', 'wheat-expense-1')
-            ->assertJsonPath('recipe.rulesVersion', 'wheat-production-4')
+            ->assertJsonPath('recipe.rulesVersion', 'wheat-production-5')
             ->assertJsonPath('equipment.0.useCount', 0);
         $workerId = $state->json('workers.0.id');
 
@@ -47,7 +47,7 @@ class WheatToolLaborExpenseTest extends TestCase
                 ->assertJsonPath('job.toolUpkeepCostTG', 2)
                 ->assertJsonPath('job.laborCostTG', 3)
                 ->assertJsonPath('job.expenseRulesVersion', 'wheat-expense-1')
-                ->assertJsonPath('job.rulesVersion', 'wheat-production-4');
+                ->assertJsonPath('job.rulesVersion', 'wheat-production-5');
         }
 
         $this->assertDatabaseCount('production_jobs', 1);
@@ -57,7 +57,7 @@ class WheatToolLaborExpenseTest extends TestCase
         $this->assertSame(3, $this->balance('system:wheat-labor:starter'));
         $this->assertSame(5, $this->balance('system:npc-wheat-seed:starter'));
         $this->assertSame(1, DB::table('tg_transactions')->where('reason', 'wheat-production-cost')
-            ->where('rules_version', 'wheat-production-4')->count());
+            ->where('rules_version', 'wheat-production-5')->count());
 
         Auth::forgetGuards();
         $this->withToken($token)->getJson('/api/production/state')->assertOk()
@@ -138,7 +138,7 @@ class WheatToolLaborExpenseTest extends TestCase
     {
         $farmer = $this->farmer();
         $workerId = (int) DB::table('production_workers')->where('owner_user_id', $farmer->id)->value('id');
-        Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 2, '--force' => true]);
         $equipmentId = (int) DB::table('player_equipment')->where('owner_user_id', $farmer->id)
             ->where('starter_slot', 1)->value('id');
         $productId = DB::table('market_products')->where('code', 'wheat')->value('id');

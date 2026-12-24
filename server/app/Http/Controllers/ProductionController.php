@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Economy\NpcSupplyService;
+use App\Economy\StarterToolMaintenance;
 use App\Economy\WheatInventoryCapacity;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -18,6 +19,7 @@ class ProductionController extends Controller
         private readonly WheatProductionService $production,
         private readonly WheatInventoryCapacity $capacity,
         private readonly NpcSupplyService $supply,
+        private readonly StarterToolMaintenance $tools,
     ) {}
 
     public function state(Request $request): JsonResponse
@@ -37,15 +39,6 @@ class ProductionController extends Controller
             ])->all();
         $jobs = DB::table('production_jobs')->where('owner_user_id', $user->id)
             ->orderByDesc('id')->limit(20)->get()->map(fn (object $job): array => $this->publicJob($job))->all();
-        $equipment = DB::table('player_equipment')->where('owner_user_id', $user->id)
-            ->orderBy('starter_slot')->get(['id', 'starter_slot', 'code', 'state', 'use_count'])
-            ->map(fn (object $item): array => [
-                'id' => (int) $item->id,
-                'starterSlot' => (int) $item->starter_slot,
-                'code' => $item->code,
-                'state' => $item->state,
-                'useCount' => (int) $item->use_count,
-            ])->all();
         $wheatProductId = DB::table('market_products')->where('code', 'wheat')->value('id');
         $inventory = DB::table('player_inventory')->where('owner_user_id', $user->id)
             ->where('product_id', $wheatProductId)->first();
@@ -61,7 +54,8 @@ class ProductionController extends Controller
                 'capacity' => config('game.wheat_seed_inventory_capacity'),
             ],
             'workers' => $workers,
-            'equipment' => $equipment,
+            'equipment' => $this->tools->forPlayer($user),
+            'toolTerms' => $this->tools->terms(),
             'jobs' => $jobs,
             'wheatInventory' => [
                 'quantity' => (int) ($inventory->quantity ?? 0),
@@ -116,6 +110,37 @@ class ProductionController extends Controller
         return response()->json(['job' => $this->publicJob($completed)]);
     }
 
+    public function repair(Request $request, int $equipment): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (! $this->canPlay($user)) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+        if (array_diff(array_keys($request->all()), ['requestKey']) !== []) {
+            return response()->json(['message' => 'Unexpected request fields.'], 422);
+        }
+        $validated = $request->validate([
+            'requestKey' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{8,80}$/'],
+        ]);
+
+        try {
+            $repair = $this->tools->repair($user, $equipment, $validated['requestKey']);
+        } catch (RuntimeException $exception) {
+            return $this->knownFailure($exception);
+        }
+
+        return response()->json(['repair' => [
+            'id' => (int) $repair->id,
+            'equipmentId' => (int) $repair->equipment_id,
+            'wearUses' => (int) $repair->wear_uses,
+            'upkeepSpentTG' => (int) $repair->upkeep_spent_tg,
+            'playerChargeTG' => 0,
+            'rulesVersion' => $repair->rules_version,
+            'repairedAt' => $repair->created_at,
+        ]]);
+    }
+
     private function canPlay(User $user): bool
     {
         return $user->currentAccessToken() instanceof PersonalAccessToken && $user->tokenCan('game:play');
@@ -123,7 +148,8 @@ class ProductionController extends Controller
 
     private function knownFailure(RuntimeException $exception): JsonResponse
     {
-        if (in_array($exception->getMessage(), ['Worker not found for player.', 'Production job not found for player.'], true)) {
+        if (in_array($exception->getMessage(), ['Worker not found for player.', 'Production job not found for player.',
+            'Tool not found for player.'], true)) {
             return response()->json(['message' => 'Not found.'], 404);
         }
         if (in_array($exception->getMessage(), [
@@ -133,6 +159,10 @@ class ProductionController extends Controller
             'An active owned farmland lease is required.',
             'Farmland rent is overdue; renew the lease to start a job.',
             'A usable starter hand hoe is required for this worker.',
+            'Hand hoe is worn out; repair it to start a job.',
+            'Hand hoe is in use; wait for the wheat job to finish.',
+            'This hand hoe cannot be repaired.', 'Hand hoe does not need repair.',
+            'Repair request key was reused with a different tool.',
             'NPC wheat seed stock is exhausted.',
         ], true)) {
             return response()->json(['message' => $exception->getMessage()], 409);

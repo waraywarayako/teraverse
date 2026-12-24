@@ -17,7 +17,7 @@ Route::post('/play/login', [BrowserAuthController::class, 'login'])
 Route::post('/play/logout', [BrowserAuthController::class, 'logout'])
     ->middleware('auth:web')->name('play.logout');
 Route::get('/play/world', [BrowserWorldController::class, 'show'])
-    ->middleware(['auth:web', 'throttle:30,1'])->name('play.world');
+    ->middleware(['auth:web', 'throttle:30,1,play-world'])->name('play.world');
 Route::post('/play/land/starter/renew', [BrowserEconomyController::class, 'renewLease'])
     ->middleware(['auth:web', 'throttle:5,1'])->name('play.land.renew');
 Route::middleware(['auth:web', 'throttle:10,1'])->group(function (): void {
@@ -29,6 +29,8 @@ Route::middleware(['auth:web', 'throttle:10,1'])->group(function (): void {
         ->name('play.production.start');
     Route::post('/play/production/jobs/{job}/complete', [BrowserEconomyController::class, 'completeJob'])
         ->whereNumber('job')->name('play.production.complete');
+    Route::post('/play/production/equipment/{equipment}/repair', [BrowserEconomyController::class, 'repairTool'])
+        ->whereNumber('equipment')->name('play.production.repair');
     Route::post('/play/offline-report/acknowledge', [BrowserEconomyController::class, 'acknowledgeReport'])
         ->name('play.offline-report.acknowledge');
 });

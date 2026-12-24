@@ -6,10 +6,12 @@ use App\Economy\MarketReviewerRoles;
 use App\Economy\NpcSupplyService;
 use App\Economy\OfflineProductionReport;
 use App\Economy\StarterPlotLease;
+use App\Economy\StarterToolMaintenance;
 use App\Economy\WheatProductionService;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class BrowserEconomyController extends Controller
@@ -20,6 +22,7 @@ class BrowserEconomyController extends Controller
         private readonly MarketReviewerRoles $roles,
         private readonly OfflineProductionReport $offlineReport,
         private readonly StarterPlotLease $plots,
+        private readonly StarterToolMaintenance $tools,
     ) {}
 
     public function purchaseWheat(Request $request): RedirectResponse
@@ -78,6 +81,7 @@ class BrowserEconomyController extends Controller
                 'An active owned farmland lease is required.',
                 'Farmland rent is overdue; renew the lease to start a job.',
                 'A usable starter hand hoe is required for this worker.',
+                'Hand hoe is worn out; repair it to start a job.',
                 'NPC wheat seed stock is exhausted.',
             ]);
         }
@@ -150,6 +154,30 @@ class BrowserEconomyController extends Controller
 
         return redirect()->route('play.index')->with('status',
             'Renewed starter land through '.$renewal->paid_until.' UTC for '.$renewal->amount_tg.' TG.');
+    }
+
+    public function repairTool(Request $request, int $equipment): RedirectResponse
+    {
+        $user = $this->player($request);
+        if (array_diff(array_keys($request->except('_token')), ['requestKey']) !== []) {
+            return back()->withErrors(['action' => 'Unexpected request fields.']);
+        }
+        $validated = $request->validate([
+            'requestKey' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{8,80}$/'],
+        ]);
+        try {
+            $repair = $this->tools->repair($user, $equipment, $validated['requestKey']);
+        } catch (RuntimeException $exception) {
+            return $this->knownFailure($exception, [
+                'Tool not found for player.', 'Hand hoe is in use; wait for the wheat job to finish.',
+                'This hand hoe cannot be repaired.', 'Hand hoe does not need repair.',
+                'Repair request key was reused with a different tool.',
+            ]);
+        }
+
+        return redirect()->route('play.index')->with('status',
+            'Repaired hand hoe after '.$repair->wear_uses.' '.Str::plural('use', (int) $repair->wear_uses).' with '.$repair->upkeep_spent_tg
+                .' TG of upkeep its jobs already paid. No new charge.');
     }
 
     private function player(Request $request): User

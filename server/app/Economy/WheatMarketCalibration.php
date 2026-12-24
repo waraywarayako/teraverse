@@ -14,6 +14,7 @@ class WheatMarketCalibration
         private readonly NpcSupplyService $supply,
         private readonly WheatMarketHistory $history,
         private readonly StarterPlotLease $leases,
+        private readonly StarterToolMaintenance $tools,
     ) {}
 
     /** @return array<string, mixed> */
@@ -116,6 +117,7 @@ class WheatMarketCalibration
             'seedDepot' => $this->supply->wheatSeeds(),
             'paidRentActivity' => $this->paidRentActivity($periodDays),
             'recordedJobExpenses' => $this->recordedJobExpenses($periodDays),
+            'toolMaintenance' => $this->toolMaintenance($periodDays),
             'observedFills' => [
                 'fillCount' => $fillCount,
                 'volume' => $volume,
@@ -152,6 +154,32 @@ class WheatMarketCalibration
             'expenseRulesVersions' => $rows->pluck('expense_rules_version')->values()->all(),
             'starterToolUses' => (int) $tools->uses,
             'starterToolsUsed' => (int) $tools->tools,
+        ];
+    }
+
+    /** @return array{durabilityUses: int, rulesVersion: string, repairs: int, repairedUses: int, upkeepSpentTG: int, wornOutTools: int, upkeepHeldForToolsTG: int, upkeepAccountTG: int, reconciles: bool} */
+    private function toolMaintenance(int $periodDays): array
+    {
+        $terms = $this->tools->terms();
+        $repairs = DB::table('equipment_repairs')
+            ->where('created_at', '>=', now('UTC')->startOfDay()->subDays($periodDays - 1))
+            ->selectRaw('COUNT(*) as repairs, COALESCE(SUM(wear_uses), 0) as uses, COALESCE(SUM(upkeep_spent_tg), 0) as spent')
+            ->first();
+        $heldTG = (int) DB::table('player_equipment')->sum('upkeep_fund_tg');
+        $accountTG = (int) DB::table('tg_accounts')
+            ->where('account_key', 'system:wheat-tool-upkeep:starter')->value('balance_tg');
+
+        return [
+            'durabilityUses' => $terms['durabilityUses'],
+            'rulesVersion' => $terms['rulesVersion'],
+            'repairs' => (int) $repairs->repairs,
+            'repairedUses' => (int) $repairs->uses,
+            'upkeepSpentTG' => (int) $repairs->spent,
+            'wornOutTools' => DB::table('player_equipment')
+                ->where('wear_uses', '>=', $terms['durabilityUses'])->count(),
+            'upkeepHeldForToolsTG' => $heldTG,
+            'upkeepAccountTG' => $accountTG,
+            'reconciles' => $heldTG === $accountTG,
         ];
     }
 

@@ -14,6 +14,7 @@ class WheatProductionService
         private readonly TerraGoldLedger $ledger,
         private readonly WheatInventoryCapacity $capacity,
         private readonly StarterPlotLease $leases,
+        private readonly StarterToolMaintenance $tools,
     ) {}
 
     public function grantStarterWorkers(User $user): void
@@ -110,6 +111,9 @@ class WheatProductionService
                 if ($equipment === null || $equipment->code !== 'hand-hoe' || $equipment->state !== 'usable') {
                     throw new RuntimeException('A usable starter hand hoe is required for this worker.');
                 }
+                if ($this->tools->isWornOut($equipment)) {
+                    throw new RuntimeException('Hand hoe is worn out; repair it to start a job.');
+                }
 
                 $plot = DB::table('plot_leases as lease')->join('plots as plot', 'plot.id', '=', 'lease.plot_id')
                     ->where('lease.owner_user_id', $user->id)
@@ -205,7 +209,10 @@ class WheatProductionService
                             'updated_at' => now()]);
                 $updatedTool = DB::table('player_equipment')->where('id', $equipment->id)
                     ->where('use_count', $equipment->use_count)
-                    ->update(['use_count' => (int) $equipment->use_count + 1, 'updated_at' => now()]);
+                    ->update(['use_count' => (int) $equipment->use_count + 1,
+                        'wear_uses' => (int) $equipment->wear_uses + 1,
+                        'upkeep_fund_tg' => (int) $equipment->upkeep_fund_tg + $recipe['toolUpkeepCostTG'],
+                        'updated_at' => now()]);
                 $updated = DB::table('production_workers')->where('id', $workerId)
                     ->where('state', 'idle')->update(['state' => 'busy', 'updated_at' => now()]);
                 if ($updatedSeedStock !== 1 || $updatedTool !== 1 || $updated !== 1) {

@@ -154,17 +154,25 @@
                     <h2 id="workers-heading">Grow wheat</h2>
                     <p>One job consumes {{ $recipe['inputQuantity'] }} wheat seed. It costs {{ $recipe['ownedStartCostTG'] }} TG when you own the seed, or {{ $recipe['costTG'] }} TG when the server draws from the depot. The seed costs {{ $recipe['inputCostTG'] }} TG when purchased. Output: {{ $recipe['outputQuantity'] }} wheat after {{ $recipe['durationMinutes'] }} minutes.</p>
                     <p>The {{ $recipe['ownedStartCostTG'] }} TG operations charge is split into {{ $recipe['toolUpkeepCostTG'] }} TG hand-hoe upkeep, {{ $recipe['laborCostTG'] }} TG worker labor and {{ $recipe['generalOperationsCostTG'] }} TG general operations (rules {{ $recipe['expenseRulesVersion'] }}). These are provisional simulated allocations, not measured costs.</p>
+                    <p>A hand hoe wears out after {{ $toolTerms['durabilityUses'] }} jobs and then needs a repair before its next job. Repairs are paid from the upkeep that hoe's jobs already set aside, so there is no extra charge.</p>
                     <p>{{ number_format($wheatSeedSupply['availableQuantity']) }} wheat seed units remain in the depot. New jobs pause only when you have no seeds and the depot is empty.</p>
                     @foreach ($workers as $worker)
                         @php($tool = $equipmentBySlot[$worker->starter_slot] ?? null)
                         <div class="row">
-                            <strong>Worker {{ $worker->starter_slot }}</strong> — {{ $worker->state }}; hand hoe: {{ $tool?->state ?? 'missing' }}@if ($tool !== null), used {{ number_format((int) $tool->use_count) }} {{ (int) $tool->use_count === 1 ? 'time' : 'times' }}@endif
-                            @if ($worker->state === 'idle' && $tool?->code === 'hand-hoe' && $tool?->state === 'usable' && ($ownedSeedQuantity >= $recipe['inputQuantity'] || $wheatSeedSupply['availableQuantity'] >= $recipe['inputQuantity']))
+                            <strong>Worker {{ $worker->starter_slot }}</strong> — {{ $worker->state }}; hand hoe: {{ $tool['state'] ?? 'missing' }}@if ($tool !== null), used {{ number_format($tool['useCount']) }} {{ $tool['useCount'] === 1 ? 'time' : 'times' }}; {{ $tool['remainingUses'] }} of {{ $toolTerms['durabilityUses'] }} jobs left before repair; {{ $tool['upkeepFundTG'] }} TG upkeep set aside.@endif
+                            @if ($worker->state === 'idle' && ($tool['code'] ?? null) === 'hand-hoe' && $tool['state'] === 'usable' && ($ownedSeedQuantity >= $recipe['inputQuantity'] || $wheatSeedSupply['availableQuantity'] >= $recipe['inputQuantity']))
                                 <form method="post" action="{{ route('play.production.start') }}">
                                     @csrf
                                     <input type="hidden" name="workerId" value="{{ $worker->id }}">
                                     <input type="hidden" name="requestKey" value="{{ $requestKey }}">
                                     <button type="submit">Start wheat job</button>
+                                </form>
+                            @endif
+                            @if ($tool !== null && $tool['canRepair'])
+                                <form method="post" action="{{ route('play.production.repair', $tool['id']) }}">
+                                    @csrf
+                                    <input type="hidden" name="requestKey" value="{{ $requestKey }}">
+                                    <button type="submit">Repair hand hoe (no extra charge)</button>
                                 </form>
                             @endif
                         </div>
