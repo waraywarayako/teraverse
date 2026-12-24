@@ -230,7 +230,10 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'state' => 'idle']);
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-production:starter', 'balance_tg' => 40]);
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-tool-upkeep:starter', 'balance_tg' => 2]);
-        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-labor:starter', 'balance_tg' => 3]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-labor:starter', 'balance_tg' => 0]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:worker-wages:starter', 'balance_tg' => 3]);
+        $this->assertDatabaseHas('production_workers', ['id' => $workerId, 'wages_earned_tg' => 3]);
+        $this->assertSame(1, DB::table('tg_transactions')->where('reason', 'worker-wage')->count());
         $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:npc-wheat-seed:starter', 'balance_tg' => 5]);
         $this->assertDatabaseCount('production_jobs', 1);
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
@@ -428,7 +431,7 @@ class MySqlMarketConcurrencyTest extends TestCase
 
     public function test_capacity_migration_backfills_existing_open_buy_orders(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 25, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 26, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
 
         $buyer = User::factory()->create();

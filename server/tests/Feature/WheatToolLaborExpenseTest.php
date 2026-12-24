@@ -138,7 +138,7 @@ class WheatToolLaborExpenseTest extends TestCase
     {
         $farmer = $this->farmer();
         $workerId = (int) DB::table('production_workers')->where('owner_user_id', $farmer->id)->value('id');
-        Artisan::call('migrate:rollback', ['--step' => 3, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 4, '--force' => true]);
         $equipmentId = (int) DB::table('player_equipment')->where('owner_user_id', $farmer->id)
             ->where('starter_slot', 1)->value('id');
         $productId = DB::table('market_products')->where('code', 'wheat')->value('id');

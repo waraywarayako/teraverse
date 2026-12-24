@@ -154,6 +154,7 @@
                     <h2 id="workers-heading">Grow wheat</h2>
                     <p>One job consumes {{ $recipe['inputQuantity'] }} wheat seed. It costs {{ $recipe['ownedStartCostTG'] }} TG when you own the seed, or {{ $recipe['costTG'] }} TG when the server draws from the depot. The seed costs {{ $recipe['inputCostTG'] }} TG when purchased. Output: {{ $recipe['outputQuantity'] }} wheat after {{ $recipe['durationMinutes'] }} minutes.</p>
                     <p>The {{ $recipe['ownedStartCostTG'] }} TG operations charge is split into {{ $recipe['toolUpkeepCostTG'] }} TG hand-hoe upkeep, {{ $recipe['laborCostTG'] }} TG worker labor and {{ $recipe['generalOperationsCostTG'] }} TG general operations (rules {{ $recipe['expenseRulesVersion'] }}). These are provisional simulated allocations, not measured costs.</p>
+                    <p>When a job finishes, its labor share is credited to the worker who did it. Wages are a record for now: workers do not spend them, and you pay nothing extra.</p>
                     <p>A hand hoe wears out after {{ $toolTerms['durabilityUses'] }} jobs and then needs a repair before its next job. Repairs are paid from the upkeep that hoe's jobs already set aside, so there is no extra charge.</p>
                     <form method="post" action="{{ route('play.production.auto-repair') }}">
                         @csrf
@@ -165,7 +166,7 @@
                     @foreach ($workers as $worker)
                         @php($tool = $equipmentBySlot[$worker->starter_slot] ?? null)
                         <div class="row">
-                            <strong>Worker {{ $worker->starter_slot }}</strong> — {{ $worker->state }}; hand hoe: {{ $tool['state'] ?? 'missing' }}@if ($tool !== null), used {{ number_format($tool['useCount']) }} {{ $tool['useCount'] === 1 ? 'time' : 'times' }}; {{ $tool['remainingUses'] }} of {{ $toolTerms['durabilityUses'] }} jobs left before repair; {{ $tool['upkeepFundTG'] }} TG upkeep set aside.@endif
+                            <strong>Worker {{ $worker->starter_slot }}</strong> — {{ $worker->state }}; wages earned: {{ number_format($worker->wages_earned_tg) }} TG; hand hoe: {{ $tool['state'] ?? 'missing' }}@if ($tool !== null), used {{ number_format($tool['useCount']) }} {{ $tool['useCount'] === 1 ? 'time' : 'times' }}; {{ $tool['remainingUses'] }} of {{ $toolTerms['durabilityUses'] }} jobs left before repair; {{ $tool['upkeepFundTG'] }} TG upkeep set aside.@endif
                             @if ($worker->state === 'idle' && ($tool['code'] ?? null) === 'hand-hoe' && ($tool['state'] === 'usable' || ($autoRepair && $tool['state'] === 'worn')) && ($ownedSeedQuantity >= $recipe['inputQuantity'] || $wheatSeedSupply['availableQuantity'] >= $recipe['inputQuantity']))
                                 <form method="post" action="{{ route('play.production.start') }}">
                                     @csrf
@@ -189,7 +190,7 @@
                 <h2 id="jobs-heading">Recent wheat jobs</h2>
                 @forelse ($jobs as $job)
                     <div class="row">
-                        <strong>Job #{{ $job->id }}</strong> — {{ $job->status }}; ready {{ $job->ready_at }} UTC; seed used: {{ $job->input_quantity ?? 'legacy' }} ({{ $job->input_source ?? 'legacy' }}).@if ($job->expense_rules_version !== null) Charged {{ $job->cost_tg }} TG, including {{ $job->tool_upkeep_cost_tg }} TG tool upkeep and {{ $job->labor_cost_tg }} TG labor.@endif
+                        <strong>Job #{{ $job->id }}</strong> — {{ $job->status }}; ready {{ $job->ready_at }} UTC; seed used: {{ $job->input_quantity ?? 'legacy' }} ({{ $job->input_source ?? 'legacy' }}).@if ($job->expense_rules_version !== null) Charged {{ $job->cost_tg }} TG, including {{ $job->tool_upkeep_cost_tg }} TG tool upkeep and {{ $job->labor_cost_tg }} TG labor.@endif @if ($job->wage_tg > 0) Worker paid {{ $job->wage_tg }} TG.@endif
                         @if ($job->canComplete)
                             <form method="post" action="{{ route('play.production.complete', $job->id) }}">
                                 @csrf

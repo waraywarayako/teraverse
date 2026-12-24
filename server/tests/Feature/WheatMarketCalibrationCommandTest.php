@@ -60,6 +60,10 @@ class WheatMarketCalibrationCommandTest extends TestCase
             'upkeepSpentTG' => 0, 'wornOutTools' => 0, 'upkeepHeldForToolsTG' => 0,
             'upkeepAccountTG' => 0, 'reconciles' => true,
         ], $report['toolMaintenance']);
+        $this->assertSame([
+            'rulesVersion' => 'worker-wage-1', 'jobsPaid' => 0, 'wagesTG' => 0,
+            'wagesEarnedByWorkersTG' => 0, 'wagesAccountTG' => 0, 'reconciles' => true,
+        ], $report['workerWages']);
         $this->assertSame(0, $report['observedFills']['fillCount']);
         $this->assertNull($report['observedFills']['weightedUnitPriceTG']);
         $this->assertCount(3, $report['batchQuotes']);

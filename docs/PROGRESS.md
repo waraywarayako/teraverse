@@ -1,5 +1,15 @@
 # PROGRESS
 
+## 2026-12-24 UTC — Claude Code, worker wages earned
+
+Branch: `main`; started from clean, synced `a45c343` (`Add optional automatic hoe repair`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.
+
+Milestones A and B remain **in progress**. A finished wheat job now credits its recorded 3 TG labor share to its worker, moving it from `system:wheat-labor:starter` to `system:worker-wages:starter` in the completion transaction (`worker-wage-1`). Manual and scheduled completion share this path. Job totals stay 50/45 TG. `/play`, the production API and `market:calibrate-wheat` (`workerWages`, with a `reconciles` check) show wages. Spending was left out at the owner's request.
+
+Browser check on a throwaway SQLite database and port 8010 with a disposable account: Worker 1 showed 0 TG while busy and 3 TG after collection, Worker 2 stayed at 0 TG, and the wallet stayed at 99,950 TG after the one 50 TG charge. The job's ready time was moved forward directly there.
+
+Verification, run from a scratch copy of `server/` on C: with identical source: the same two parallel SQLite parts as the entries below covered all 119 tests, with 104 passed, 15 MySQL-only skips and 1,481 assertions. `php artisan test --compact` with process-local `DB_CONNECTION=mysql DB_DATABASE=terraverse_codex_test DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=root` and an empty password passed 119/119 with 1,642 assertions. `php vendor/bin/pint --test --format agent` passed on `app`, `config`, `routes`, `tests` and the new migration. The additive migration was applied to the owner's local SQLite database after a backup; no data was reset. Its six older jobs have no recorded labor share, so they pay no wage.
+
 ## 2026-12-24 UTC — Claude Code, optional automatic hoe repair
 
 Branch: `main`; started from clean, synced `79c8cc4` (`Add hand-hoe wear and prepaid repair`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.

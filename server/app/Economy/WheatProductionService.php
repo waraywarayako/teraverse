@@ -15,6 +15,7 @@ class WheatProductionService
         private readonly WheatInventoryCapacity $capacity,
         private readonly StarterPlotLease $leases,
         private readonly StarterToolMaintenance $tools,
+        private readonly WorkerWages $wages,
     ) {}
 
     public function grantStarterWorkers(User $user): void
@@ -276,10 +277,12 @@ class WheatProductionService
                 ->where('quantity', $inventory->quantity)
                 ->where('buy_reserved_quantity', $inventory->buy_reserved_quantity)
                 ->update(['quantity' => (int) $inventory->quantity + (int) $job->output_quantity]);
+            $wageTG = $this->wages->creditForJob($job, $worker);
             $updatedWorker = DB::table('production_workers')->where('id', $worker->id)
                 ->where('state', 'busy')->update(['state' => 'idle', 'updated_at' => now()]);
             $updatedJob = DB::table('production_jobs')->where('id', $job->id)->where('status', 'pending')
-                ->update(['status' => 'completed', 'next_attempt_at' => null,
+                ->update(['status' => 'completed', 'next_attempt_at' => null, 'wage_tg' => $wageTG,
+                    'wage_rules_version' => $wageTG === null ? null : $this->wages->rulesVersion(),
                     'completed_at' => now(), 'updated_at' => now()]);
             if ($updatedInventory !== 1 || $updatedWorker !== 1 || $updatedJob !== 1) {
                 throw new RuntimeException('Production job changed during completion.');

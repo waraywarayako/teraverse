@@ -15,6 +15,7 @@ class WheatMarketCalibration
         private readonly WheatMarketHistory $history,
         private readonly StarterPlotLease $leases,
         private readonly StarterToolMaintenance $tools,
+        private readonly WorkerWages $wages,
     ) {}
 
     /** @return array<string, mixed> */
@@ -118,6 +119,7 @@ class WheatMarketCalibration
             'paidRentActivity' => $this->paidRentActivity($periodDays),
             'recordedJobExpenses' => $this->recordedJobExpenses($periodDays),
             'toolMaintenance' => $this->toolMaintenance($periodDays),
+            'workerWages' => $this->workerWages($periodDays),
             'observedFills' => [
                 'fillCount' => $fillCount,
                 'volume' => $volume,
@@ -181,6 +183,26 @@ class WheatMarketCalibration
             'upkeepHeldForToolsTG' => $heldTG,
             'upkeepAccountTG' => $accountTG,
             'reconciles' => $heldTG === $accountTG,
+        ];
+    }
+
+    /** @return array{rulesVersion: string, jobsPaid: int, wagesTG: int, wagesEarnedByWorkersTG: int, wagesAccountTG: int, reconciles: bool} */
+    private function workerWages(int $periodDays): array
+    {
+        $paid = DB::table('production_jobs')->where('wage_tg', '>', 0)
+            ->where('completed_at', '>=', now('UTC')->startOfDay()->subDays($periodDays - 1))
+            ->selectRaw('COUNT(*) as jobs, COALESCE(SUM(wage_tg), 0) as wages')->first();
+        $earnedTG = (int) DB::table('production_workers')->sum('wages_earned_tg');
+        $accountTG = (int) DB::table('tg_accounts')
+            ->where('account_key', 'system:worker-wages:starter')->value('balance_tg');
+
+        return [
+            'rulesVersion' => $this->wages->rulesVersion(),
+            'jobsPaid' => (int) $paid->jobs,
+            'wagesTG' => (int) $paid->wages,
+            'wagesEarnedByWorkersTG' => $earnedTG,
+            'wagesAccountTG' => $accountTG,
+            'reconciles' => $earnedTG === $accountTG,
         ];
     }
 

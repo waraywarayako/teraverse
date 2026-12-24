@@ -138,9 +138,10 @@ class StarterToolRepairTest extends TestCase
     public function test_migration_backfills_wear_only_from_jobs_that_paid_upkeep(): void
     {
         [$farmer, $workerId, $toolId] = $this->farmer();
+        config(['game.wheat_labor_cost_tg' => 0]);
         $legacy = $this->finishJob($farmer, $workerId, 'backfill-job-001');
         $this->finishJob($farmer, $workerId, 'backfill-job-002');
-        Artisan::call('migrate:rollback', ['--step' => 2, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 3, '--force' => true]);
         DB::table('production_jobs')->where('id', $legacy->id)->update([
             'tool_upkeep_cost_tg' => null, 'labor_cost_tg' => null, 'expense_rules_version' => null,
         ]);

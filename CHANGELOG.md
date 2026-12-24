@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — worker wages earned
+
+- A finished wheat job now credits its recorded labor share (3 TG by default) to the worker who did it. `/play`, the production API and the calibration report show wages earned. Wages cannot be spent yet, and job totals stay 50 TG, or 45 TG with an owned seed. Wage postings use `worker-wage-1`.
+
 ## Unreleased — optional automatic hoe repair
 
 - Players can turn automatic repair on or off in `/play` or through the API; it is off by default. When it is on, starting a job with a worn hand hoe repairs the hoe from its set-aside upkeep in the same transaction. Job totals stay 50 TG, or 45 TG with an owned seed, and there is no extra charge. Repairs now use `starter-tool-2`.

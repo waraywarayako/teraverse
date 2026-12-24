@@ -109,7 +109,8 @@ class BrowserEconomyController extends Controller
         }
 
         return redirect()->route('play.index')->with('status',
-            'Completed wheat job #'.$completed->id.'.');
+            'Completed wheat job #'.$completed->id.'.'.((int) $completed->wage_tg > 0
+                ? ' Its worker earned '.$completed->wage_tg.' TG.' : ''));
     }
 
     public function acknowledgeReport(Request $request): RedirectResponse
