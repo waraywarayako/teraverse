@@ -1,5 +1,13 @@
 # PROGRESS
 
+## 2026-12-25 UTC — Claude Code, separate rate-limit counters
+
+Branch: `main`; started from clean, synced `53e98fd` (`Credit worker wages when wheat jobs finish`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.
+
+Milestones A and B remain **in progress**. Every throttled route now names a rate-limit group with its own counter; all per-minute numbers are unchanged. `/play` and the API share a group for the same kind of action. `API.md` lists the groups. No game rule, TG amount or database schema changed.
+
+Verification, run from a scratch copy of `server/` on C: with identical source: the new `RateLimitGroupTest` passed 4/4 with 135 assertions; against the previous route files three of the four failed, and the fourth guards the sharing that already existed. `php vendor/bin/phpunit --filter "Feature.(Market|MySql|Auth|Npc)"` and `php vendor/bin/phpunit --filter "Feature.(?!Market|MySql|Auth|Npc)|Tests.Unit"` ran in parallel and covered all 123 tests: 108 passed, 15 MySQL-only skips, 1,616 assertions. `php artisan test --compact` with process-local `DB_CONNECTION=mysql DB_DATABASE=terraverse_codex_test DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=root` and an empty password passed 123/123 with 1,776 assertions. `php vendor/bin/pint --test --format agent app config routes tests` passed. No browser check was run for this slice.
+
 ## 2026-12-24 UTC — Claude Code, worker wages earned
 
 Branch: `main`; started from clean, synced `a45c343` (`Add optional automatic hoe repair`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.

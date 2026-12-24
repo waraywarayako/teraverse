@@ -11,16 +11,16 @@ Route::get('/', function () {
 
 Route::get('/play', [BrowserAuthController::class, 'index'])->name('play.index');
 Route::post('/play/register', [BrowserAuthController::class, 'register'])
-    ->middleware('throttle:5,1')->name('play.register');
+    ->middleware('throttle:5,1,auth-register')->name('play.register');
 Route::post('/play/login', [BrowserAuthController::class, 'login'])
-    ->middleware('throttle:5,1')->name('play.login');
+    ->middleware('throttle:5,1,auth-login')->name('play.login');
 Route::post('/play/logout', [BrowserAuthController::class, 'logout'])
     ->middleware('auth:web')->name('play.logout');
 Route::get('/play/world', [BrowserWorldController::class, 'show'])
     ->middleware(['auth:web', 'throttle:30,1,play-world'])->name('play.world');
 Route::post('/play/land/starter/renew', [BrowserEconomyController::class, 'renewLease'])
-    ->middleware(['auth:web', 'throttle:5,1'])->name('play.land.renew');
-Route::middleware(['auth:web', 'throttle:10,1'])->group(function (): void {
+    ->middleware(['auth:web', 'throttle:5,1,land-renewal'])->name('play.land.renew');
+Route::middleware(['auth:web', 'throttle:10,1,game-actions'])->group(function (): void {
     Route::post('/play/supply/wheat/purchase', [BrowserEconomyController::class, 'purchaseWheat'])
         ->name('play.supply.purchase');
     Route::post('/play/supply/wheat-seeds/purchase', [BrowserEconomyController::class, 'purchaseWheatSeeds'])

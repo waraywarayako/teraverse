@@ -1,5 +1,23 @@
 # Local API and future contract
 
+## Rate-limit groups
+
+Each group has its own counter per signed-in user, or per client IP before sign-in. Every route in a group shares that counter, and `/play` forms share it with the matching API routes. Exceeding a limit returns 429 with `Retry-After`.
+
+| Group | Per minute | Routes |
+|---|---|---|
+| `auth-login` | 5 | API and `/play` sign-in |
+| `auth-register` | 5 | API and `/play` registration |
+| `game-actions` | 10 | depot purchases, job start/completion, hoe repair, automatic repair setting, `/play` report acknowledgement |
+| `land-renewal` | 5 | API and `/play` rent renewal |
+| `market-reads` | 30 | wheat history, own review notices |
+| `market-appeals` | 5 | filing an appeal |
+| `review-reads` | 30 | all `GET /api/admin/market/...` lists and evidence |
+| `review-actions` | 5 | all `POST /api/admin/market/...` decisions, proposals and role requests |
+| `play-world` | 30 | `GET /play/world` polling |
+
+Other authenticated reads (profile, wallet statement, market rules, supply, production state, starter plot) and logout have no limit yet.
+
 ## Laravel account foundation (`127.0.0.1:8000` locally)
 
 `GET /api/land/starter` requires `game:read` and returns only the current player's starter territory, farmland coordinates, lease ID, start time, initial rent-free end, `rentPaidUntilUtc`, `rentStanding`, `canRenew` and the published rent terms. Existing accounts receive a starter record through the additive migration. An active owned farmland lease is needed for new wheat jobs; after the paid-through date there is a two-day grace period, then new jobs pause until renewal. Jobs already started can finish. Land transfers and a full map remain pending.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — separate request limits
+
+- Each kind of request now has its own rate-limit counter, so reading lists no longer uses up a player's or reviewer's action limit. Every published per-minute limit is unchanged. `/play` and the API still share a counter for the same kind of action, including sign-in attempts.
+
 ## Unreleased — worker wages earned
 
 - A finished wheat job now credits its recorded labor share (3 TG by default) to the worker who did it. `/play`, the production API and the calibration report show wages earned. Wages cannot be spent yet, and job totals stay 50 TG, or 45 TG with an owned seed. Wage postings use `worker-wage-1`.
