@@ -85,9 +85,12 @@ class BrowserEconomyController extends Controller
                 'NPC wheat seed stock is exhausted.',
             ]);
         }
+        $repair = $this->tools->automaticRepairForJob((int) $job->id);
 
         return redirect()->route('play.index')->with('status',
-            'Started wheat job #'.$job->id.'. Ready at '.$job->ready_at.' UTC.');
+            'Started wheat job #'.$job->id.'. Ready at '.$job->ready_at.' UTC.'.($repair === null ? ''
+                : ' The worn hand hoe was repaired automatically with '.$repair->upkeep_spent_tg
+                    .' TG of upkeep already set aside. No extra charge.'));
     }
 
     public function completeJob(Request $request, int $job): RedirectResponse
@@ -178,6 +181,21 @@ class BrowserEconomyController extends Controller
         return redirect()->route('play.index')->with('status',
             'Repaired hand hoe after '.$repair->wear_uses.' '.Str::plural('use', (int) $repair->wear_uses).' with '.$repair->upkeep_spent_tg
                 .' TG of upkeep its jobs already paid. No new charge.');
+    }
+
+    public function updateAutoRepair(Request $request): RedirectResponse
+    {
+        $user = $this->player($request);
+        if (array_diff(array_keys($request->except('_token')), ['autoRepair']) !== []) {
+            return back()->withErrors(['action' => 'Unexpected request fields.']);
+        }
+        $request->validate(['autoRepair' => ['required', 'boolean']]);
+        $enabled = $request->boolean('autoRepair');
+        $this->tools->setAutoRepair($user, $enabled);
+
+        return redirect()->route('play.index')->with('status', $enabled
+            ? 'Automatic repair is on. A worn hand hoe is repaired when you start its next job.'
+            : 'Automatic repair is off. A worn hand hoe waits for you to repair it.');
     }
 
     private function player(Request $request): User

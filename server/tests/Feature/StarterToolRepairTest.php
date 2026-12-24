@@ -44,7 +44,7 @@ class StarterToolRepairTest extends TestCase
         $url = '/api/production/equipment/'.$toolId.'/repair';
         $first = $this->withToken($token)->postJson($url, ['requestKey' => 'repair-key-0001'])->assertOk()
             ->assertJsonPath('repair.wearUses', 2)->assertJsonPath('repair.upkeepSpentTG', 4)
-            ->assertJsonPath('repair.playerChargeTG', 0)->assertJsonPath('repair.rulesVersion', 'starter-tool-1');
+            ->assertJsonPath('repair.playerChargeTG', 0)->assertJsonPath('repair.rulesVersion', 'starter-tool-2');
         $this->withToken($token)->postJson($url, ['requestKey' => 'repair-key-0001'])->assertOk()
             ->assertJsonPath('repair.id', $first->json('repair.id'));
         $this->withToken($token)->postJson($url, ['requestKey' => 'repair-key-0002'])->assertStatus(409)
@@ -140,7 +140,7 @@ class StarterToolRepairTest extends TestCase
         [$farmer, $workerId, $toolId] = $this->farmer();
         $legacy = $this->finishJob($farmer, $workerId, 'backfill-job-001');
         $this->finishJob($farmer, $workerId, 'backfill-job-002');
-        Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 2, '--force' => true]);
         DB::table('production_jobs')->where('id', $legacy->id)->update([
             'tool_upkeep_cost_tg' => null, 'labor_cost_tg' => null, 'expense_rules_version' => null,
         ]);
@@ -148,6 +148,99 @@ class StarterToolRepairTest extends TestCase
         $this->assertDatabaseHas('player_equipment', [
             'id' => $toolId, 'use_count' => 2, 'wear_uses' => 1, 'upkeep_fund_tg' => 2,
         ]);
+    }
+
+    public function test_player_can_let_a_job_start_repair_a_worn_hoe_from_prepaid_upkeep(): void
+    {
+        config(['game.starter_tool_durability_uses' => 2]);
+        [$farmer, $workerId, $toolId] = $this->farmer();
+        [$other] = $this->farmer();
+        $token = $farmer->createToken('test', ['game:read', 'game:play'])->plainTextToken;
+        $this->withToken($token)->getJson('/api/production/state')->assertJsonPath('toolSettings.autoRepair', false);
+        $this->withToken($token)->putJson('/api/production/tool-settings', ['autoRepair' => true])
+            ->assertOk()->assertJsonPath('toolSettings.autoRepair', true);
+        $this->assertFalse(app(StarterToolMaintenance::class)->autoRepairEnabled($other));
+
+        $this->finishJob($farmer, $workerId, 'auto-job-0001');
+        $this->finishJob($farmer, $workerId, 'auto-job-0002');
+        $this->assertDatabaseCount('equipment_repairs', 0);
+        $body = ['workerId' => $workerId, 'requestKey' => 'auto-job-0003'];
+        $first = $this->withToken($token)->postJson('/api/production/jobs', $body)->assertOk()
+            ->assertJsonPath('job.costTG', 50)
+            ->assertJsonPath('automaticRepair.wearUses', 2)->assertJsonPath('automaticRepair.upkeepSpentTG', 4)
+            ->assertJsonPath('automaticRepair.playerChargeTG', 0)
+            ->assertJsonPath('automaticRepair.rulesVersion', 'starter-tool-2');
+        $this->withToken($token)->postJson('/api/production/jobs', $body)->assertOk()
+            ->assertJsonPath('automaticRepair.id', $first->json('automaticRepair.id'));
+
+        $this->assertDatabaseCount('equipment_repairs', 1);
+        $this->assertDatabaseHas('equipment_repairs', ['production_job_id' => $first->json('job.id')]);
+        $this->assertDatabaseHas('player_equipment', [
+            'id' => $toolId, 'use_count' => 3, 'wear_uses' => 1, 'upkeep_fund_tg' => 2,
+        ]);
+        $this->assertSame(2, $this->balance('system:wheat-tool-upkeep:starter'));
+        $this->assertSame(4, $this->balance('system:wheat-tool-repair:starter'));
+        $this->assertSame(99_850, app(TerraGoldLedger::class)->starterBalance($farmer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+        Artisan::call('market:calibrate-wheat', ['--days' => 1]);
+        $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR)['toolMaintenance'];
+        $this->assertSame([1, 1, true], [$report['repairs'], $report['automaticRepairs'], $report['reconciles']]);
+    }
+
+    public function test_failed_start_keeps_a_worn_hoe_and_its_upkeep_unchanged(): void
+    {
+        config(['game.starter_tool_durability_uses' => 1]);
+        [$farmer, $workerId, $toolId] = $this->farmer();
+        app(StarterToolMaintenance::class)->setAutoRepair($farmer, true);
+        $this->finishJob($farmer, $workerId, 'poor-job-0001');
+        DB::table('tg_accounts')->where('account_key', 'player:'.$farmer->id.':starter')->update(['balance_tg' => 49]);
+        try {
+            app(WheatProductionService::class)->start($farmer, $workerId, 'poor-job-0002');
+            $this->fail('A job must not start without enough TG.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Insufficient Terra Gold balance.', $exception->getMessage());
+        }
+        $this->assertDatabaseCount('equipment_repairs', 0);
+        $this->assertDatabaseCount('production_jobs', 1);
+        $this->assertDatabaseHas('player_equipment', ['id' => $toolId, 'wear_uses' => 1, 'upkeep_fund_tg' => 2]);
+
+        app(StarterToolMaintenance::class)->setAutoRepair($farmer, false);
+        $this->expectExceptionMessage('Hand hoe is worn out; repair it to start a job.');
+        app(WheatProductionService::class)->start($farmer, $workerId, 'poor-job-0003');
+    }
+
+    public function test_auto_repair_setting_needs_play_access_and_a_clear_choice(): void
+    {
+        [$farmer] = $this->farmer();
+        $url = '/api/production/tool-settings';
+        $this->putJson($url, ['autoRepair' => true])->assertUnauthorized();
+        $readOnly = $farmer->createToken('read', ['game:read'])->plainTextToken;
+        $this->withToken($readOnly)->putJson($url, ['autoRepair' => true])->assertForbidden();
+        Auth::forgetGuards();
+        $token = $farmer->createToken('play', ['game:read', 'game:play'])->plainTextToken;
+        $this->withToken($token)->putJson($url, [])->assertStatus(422);
+        $this->withToken($token)->putJson($url, ['autoRepair' => 'sometimes'])->assertStatus(422);
+        $this->withToken($token)->putJson($url, ['autoRepair' => true, 'userId' => 1])->assertStatus(422);
+        $this->assertFalse(app(StarterToolMaintenance::class)->autoRepairEnabled($farmer));
+    }
+
+    public function test_browser_player_can_switch_automatic_repair_on_and_off(): void
+    {
+        config(['game.starter_tool_durability_uses' => 1]);
+        [$farmer, $workerId] = $this->farmer();
+        $this->post('/play/production/auto-repair', ['autoRepair' => 1])->assertUnauthorized();
+        $this->finishJob($farmer, $workerId, 'web-auto-job-1');
+        DB::table('production_workers')->where('owner_user_id', $farmer->id)->where('starter_slot', 2)->delete();
+
+        $this->actingAs($farmer, 'web')->get('/play')->assertSee('Turn automatic repair on')
+            ->assertSee('hand hoe: worn')->assertDontSee('Start wheat job');
+        $this->post('/play/production/auto-repair', ['autoRepair' => 1])->assertRedirect('/play');
+        $this->get('/play')->assertSee('Turn automatic repair off')->assertSee('Start wheat job');
+        $this->post('/play/production/jobs', ['workerId' => $workerId, 'requestKey' => 'web-auto-job-2'])
+            ->assertRedirect('/play')->assertSessionHas('status', fn (string $status): bool => str_contains(
+                $status, 'repaired automatically with 2 TG of upkeep'));
+        $this->post('/play/production/auto-repair', ['autoRepair' => 0])->assertRedirect('/play');
+        $this->assertFalse(app(StarterToolMaintenance::class)->autoRepairEnabled($farmer));
     }
 
     /** @return array{User, int, int} */

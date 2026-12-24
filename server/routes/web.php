@@ -31,6 +31,8 @@ Route::middleware(['auth:web', 'throttle:10,1'])->group(function (): void {
         ->whereNumber('job')->name('play.production.complete');
     Route::post('/play/production/equipment/{equipment}/repair', [BrowserEconomyController::class, 'repairTool'])
         ->whereNumber('equipment')->name('play.production.repair');
+    Route::post('/play/production/auto-repair', [BrowserEconomyController::class, 'updateAutoRepair'])
+        ->name('play.production.auto-repair');
     Route::post('/play/offline-report/acknowledge', [BrowserEconomyController::class, 'acknowledgeReport'])
         ->name('play.offline-report.acknowledge');
 });

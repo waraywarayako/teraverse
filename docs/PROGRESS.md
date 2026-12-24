@@ -1,5 +1,15 @@
 # PROGRESS
 
+## 2026-12-24 UTC — Claude Code, optional automatic hoe repair
+
+Branch: `main`; started from clean, synced `79c8cc4` (`Add hand-hoe wear and prepaid repair`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.
+
+Milestones A and B remain **in progress**. Players can turn automatic hoe repair on or off (off by default) in `/play` or with `PUT /api/production/tool-settings`. When it is on, starting a job with a worn hoe repairs that hoe from its own set-aside upkeep in the same transaction. Job totals stay 50/45 TG and a failed start also undoes the repair. Each automatic repair is linked to its job, and `market:calibrate-wheat` counts `automaticRepairs`. Repairs record `starter-tool-2`. No job starts by itself. Worker wages were left out at the owner's request.
+
+Browser check on a throwaway SQLite database and port 8010 with a disposable account: switching the setting on added the Start button to a worn hoe; starting reported the automatic repair, charged 50 TG and left 19 of 20 jobs with 2 TG set aside. Wear was set directly there, so that repair spent 0 TG; automated tests cover a funded one.
+
+Verification, run from a scratch copy of `server/` on C: because F: was still saturated: the same two parallel SQLite parts as the previous entry covered all 115 tests, with 100 passed, 15 MySQL-only skips and 1,440 assertions. `php artisan test --compact` with process-local `DB_CONNECTION=mysql DB_DATABASE=terraverse_codex_test DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=root` and an empty password: the full run passed 114/115 (1,584 assertions); its one error was in the new three-process test, because the shared test helper supported only two processes. After fixing only that helper, `--filter=MySqlMarketConcurrencyTest` passed 15/15 with 157 assertions, including the new test, so every MySQL test has passed on the final application code. `php vendor/bin/pint --test --format agent` passed on `app`, `config`, `routes`, `tests` and the new migration. The additive migration was applied to the owner's local SQLite database after a backup; integrity and foreign-key checks passed and no data was reset.
+
 ## 2026-12-24 UTC — Claude Code, hand-hoe wear and prepaid repair
 
 Branch: `main`; started from synced `fe7d6ab` (`Post versioned wheat tool and labor expenses`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.

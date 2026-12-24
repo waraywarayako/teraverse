@@ -56,7 +56,7 @@ class WheatMarketCalibrationCommandTest extends TestCase
             'expenseRulesVersions' => [], 'starterToolUses' => 0, 'starterToolsUsed' => 0,
         ], $report['recordedJobExpenses']);
         $this->assertSame([
-            'durabilityUses' => 20, 'rulesVersion' => 'starter-tool-1', 'repairs' => 0, 'repairedUses' => 0,
+            'durabilityUses' => 20, 'rulesVersion' => 'starter-tool-2', 'repairs' => 0, 'automaticRepairs' => 0, 'repairedUses' => 0,
             'upkeepSpentTG' => 0, 'wornOutTools' => 0, 'upkeepHeldForToolsTG' => 0,
             'upkeepAccountTG' => 0, 'reconciles' => true,
         ], $report['toolMaintenance']);

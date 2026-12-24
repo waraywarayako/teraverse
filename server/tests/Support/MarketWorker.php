@@ -40,6 +40,16 @@ try {
             }
             echo json_encode(['id' => 0, 'status' => 'seed-exhausted']);
         }
+    } elseif ($operation === 'production-start') {
+        try {
+            $job = app(WheatProductionService::class)->start($user, (int) $unitPriceTG, $requestKey);
+            echo json_encode(['id' => $job->id, 'status' => 'started']);
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() !== 'Worker is already busy.') {
+                throw $exception;
+            }
+            echo json_encode(['id' => 0, 'status' => 'busy']);
+        }
     } elseif ($operation === 'tool-repair') {
         $repair = app(StarterToolMaintenance::class)->repair($user, (int) $unitPriceTG, $requestKey);
         echo json_encode(['id' => $repair->id, 'status' => 'repaired']);

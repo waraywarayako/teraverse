@@ -71,6 +71,7 @@ class BrowserAuthController extends Controller
             'equipmentBySlot' => $user === null ? [] : collect($this->tools->forPlayer($user))
                 ->keyBy('starterSlot')->all(),
             'toolTerms' => $this->tools->terms(),
+            'autoRepair' => $user !== null && $this->tools->autoRepairEnabled($user),
             'jobs' => $jobs,
             'walletEntries' => $user === null ? [] : $this->ledger->recentEntries($user),
             'offlineReport' => $user === null ? null : $this->offlineReport->unseen($user),

@@ -111,7 +111,8 @@ class WheatProductionService
                 if ($equipment === null || $equipment->code !== 'hand-hoe' || $equipment->state !== 'usable') {
                     throw new RuntimeException('A usable starter hand hoe is required for this worker.');
                 }
-                if ($this->tools->isWornOut($equipment)) {
+                $repairForJob = $this->tools->isWornOut($equipment);
+                if ($repairForJob && ! $this->tools->autoRepairEnabled($user)) {
                     throw new RuntimeException('Hand hoe is worn out; repair it to start a job.');
                 }
 
@@ -198,6 +199,14 @@ class WheatProductionService
                 ], fn (int $delta): bool => $delta !== 0);
                 $this->ledger->post('production:job:'.$jobId, 'wheat-production-cost',
                     $postings, $recipe['rulesVersion']);
+                // Repair after the job posting so ledger accounts are always locked in the same order.
+                $wearUses = (int) $equipment->wear_uses;
+                $upkeepFundTG = (int) $equipment->upkeep_fund_tg;
+                if ($repairForJob) {
+                    $this->tools->repairForJob($user, $equipment, $jobId);
+                    $wearUses = 0;
+                    $upkeepFundTG = 0;
+                }
                 $updatedSeedStock = $useOwnedSeed
                     ? DB::table('player_inventory')->where('id', $seedInventory->id)
                         ->where('quantity', $seedInventory->quantity)
@@ -210,8 +219,8 @@ class WheatProductionService
                 $updatedTool = DB::table('player_equipment')->where('id', $equipment->id)
                     ->where('use_count', $equipment->use_count)
                     ->update(['use_count' => (int) $equipment->use_count + 1,
-                        'wear_uses' => (int) $equipment->wear_uses + 1,
-                        'upkeep_fund_tg' => (int) $equipment->upkeep_fund_tg + $recipe['toolUpkeepCostTG'],
+                        'wear_uses' => $wearUses + 1,
+                        'upkeep_fund_tg' => $upkeepFundTG + $recipe['toolUpkeepCostTG'],
                         'updated_at' => now()]);
                 $updated = DB::table('production_workers')->where('id', $workerId)
                     ->where('state', 'idle')->update(['state' => 'busy', 'updated_at' => now()]);

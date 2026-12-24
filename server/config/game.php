@@ -25,7 +25,7 @@ return [
     'wheat_labor_cost_tg' => 3,
     'wheat_expense_rules_version' => 'wheat-expense-1',
     'starter_tool_durability_uses' => 20,
-    'starter_tool_rules_version' => 'starter-tool-1',
+    'starter_tool_rules_version' => 'starter-tool-2',
     'wheat_seed_input_units' => 1,
     'wheat_seed_cost_tg' => 5,
     'wheat_seed_inventory_capacity' => 1_000,

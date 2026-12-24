@@ -157,13 +157,13 @@ class WheatMarketCalibration
         ];
     }
 
-    /** @return array{durabilityUses: int, rulesVersion: string, repairs: int, repairedUses: int, upkeepSpentTG: int, wornOutTools: int, upkeepHeldForToolsTG: int, upkeepAccountTG: int, reconciles: bool} */
+    /** @return array{durabilityUses: int, rulesVersion: string, repairs: int, automaticRepairs: int, repairedUses: int, upkeepSpentTG: int, wornOutTools: int, upkeepHeldForToolsTG: int, upkeepAccountTG: int, reconciles: bool} */
     private function toolMaintenance(int $periodDays): array
     {
         $terms = $this->tools->terms();
         $repairs = DB::table('equipment_repairs')
             ->where('created_at', '>=', now('UTC')->startOfDay()->subDays($periodDays - 1))
-            ->selectRaw('COUNT(*) as repairs, COALESCE(SUM(wear_uses), 0) as uses, COALESCE(SUM(upkeep_spent_tg), 0) as spent')
+            ->selectRaw('COUNT(*) as repairs, COUNT(production_job_id) as automatic, COALESCE(SUM(wear_uses), 0) as uses, COALESCE(SUM(upkeep_spent_tg), 0) as spent')
             ->first();
         $heldTG = (int) DB::table('player_equipment')->sum('upkeep_fund_tg');
         $accountTG = (int) DB::table('tg_accounts')
@@ -173,6 +173,7 @@ class WheatMarketCalibration
             'durabilityUses' => $terms['durabilityUses'],
             'rulesVersion' => $terms['rulesVersion'],
             'repairs' => (int) $repairs->repairs,
+            'automaticRepairs' => (int) $repairs->automatic,
             'repairedUses' => (int) $repairs->uses,
             'upkeepSpentTG' => (int) $repairs->spent,
             'wornOutTools' => DB::table('player_equipment')

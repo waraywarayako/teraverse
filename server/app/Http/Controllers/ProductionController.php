@@ -56,6 +56,7 @@ class ProductionController extends Controller
             'workers' => $workers,
             'equipment' => $this->tools->forPlayer($user),
             'toolTerms' => $this->tools->terms(),
+            'toolSettings' => ['autoRepair' => $this->tools->autoRepairEnabled($user)],
             'jobs' => $jobs,
             'wheatInventory' => [
                 'quantity' => (int) ($inventory->quantity ?? 0),
@@ -87,7 +88,12 @@ class ProductionController extends Controller
             return $this->knownFailure($exception);
         }
 
-        return response()->json(['job' => $this->publicJob($job)]);
+        $repair = $this->tools->automaticRepairForJob((int) $job->id);
+
+        return response()->json([
+            'job' => $this->publicJob($job),
+            'automaticRepair' => $repair === null ? null : $this->publicRepair($repair),
+        ]);
     }
 
     public function complete(Request $request, int $job): JsonResponse
@@ -130,15 +136,23 @@ class ProductionController extends Controller
             return $this->knownFailure($exception);
         }
 
-        return response()->json(['repair' => [
-            'id' => (int) $repair->id,
-            'equipmentId' => (int) $repair->equipment_id,
-            'wearUses' => (int) $repair->wear_uses,
-            'upkeepSpentTG' => (int) $repair->upkeep_spent_tg,
-            'playerChargeTG' => 0,
-            'rulesVersion' => $repair->rules_version,
-            'repairedAt' => $repair->created_at,
-        ]]);
+        return response()->json(['repair' => $this->publicRepair($repair)]);
+    }
+
+    public function updateToolSettings(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (! $this->canPlay($user)) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+        if (array_diff(array_keys($request->all()), ['autoRepair']) !== []) {
+            return response()->json(['message' => 'Unexpected request fields.'], 422);
+        }
+        $request->validate(['autoRepair' => ['required', 'boolean']]);
+        $this->tools->setAutoRepair($user, $request->boolean('autoRepair'));
+
+        return response()->json(['toolSettings' => ['autoRepair' => $this->tools->autoRepairEnabled($user)]]);
     }
 
     private function canPlay(User $user): bool
@@ -169,6 +183,20 @@ class ProductionController extends Controller
         }
 
         throw $exception;
+    }
+
+    /** @return array{id: int, equipmentId: int, wearUses: int, upkeepSpentTG: int, playerChargeTG: int, rulesVersion: string, repairedAt: string} */
+    private function publicRepair(object $repair): array
+    {
+        return [
+            'id' => (int) $repair->id,
+            'equipmentId' => (int) $repair->equipment_id,
+            'wearUses' => (int) $repair->wear_uses,
+            'upkeepSpentTG' => (int) $repair->upkeep_spent_tg,
+            'playerChargeTG' => 0,
+            'rulesVersion' => $repair->rules_version,
+            'repairedAt' => $repair->created_at,
+        ];
     }
 
     /** @return array{id: int, workerId: int, plotId: ?int, equipmentId: ?int, inputProductId: ?int, inputQuantity: ?int, inputCostTG: ?int, inputSource: ?string, toolUpkeepCostTG: ?int, laborCostTG: ?int, expenseRulesVersion: ?string, recipeKey: string, status: string, costTG: int, outputQuantity: int, rulesVersion: string, readyAt: string, nextAttemptAt: ?string, completedAt: ?string} */

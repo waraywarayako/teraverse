@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — optional automatic hoe repair
+
+- Players can turn automatic repair on or off in `/play` or through the API; it is off by default. When it is on, starting a job with a worn hand hoe repairs the hoe from its set-aside upkeep in the same transaction. Job totals stay 50 TG, or 45 TG with an owned seed, and there is no extra charge. Repairs now use `starter-tool-2`.
+
 ## Unreleased — hand-hoe wear and prepaid repair
 
 - A starter hand hoe now wears out after 20 wheat jobs (configurable) and pauses new jobs for that worker until it is repaired. Each job's existing 2 TG upkeep is set aside for the hoe it used; an explicit repair spends that amount from the upkeep account and charges the player nothing. Job totals stay 50 TG, or 45 TG with an owned seed. The API, `/play` and the calibration report show wear, set-aside upkeep and repairs. New jobs use `wheat-production-5`; repairs use `starter-tool-1`.

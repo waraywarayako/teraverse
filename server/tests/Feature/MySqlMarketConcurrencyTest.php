@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Economy\MarketService;
 use App\Economy\NpcSupplyService;
 use App\Economy\StarterPlotLease;
+use App\Economy\StarterToolMaintenance;
 use App\Economy\TerraGoldLedger;
 use App\Economy\WheatProductionService;
 use App\Models\User;
@@ -319,6 +320,43 @@ class MySqlMarketConcurrencyTest extends TestCase
         $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
     }
 
+    public function test_concurrent_starts_auto_repair_each_worn_hoe_once(): void
+    {
+        config(['game.starter_tool_durability_uses' => 20]);
+        $farmer = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($farmer);
+        $production = app(WheatProductionService::class);
+        $production->grantStarterWorkers($farmer);
+        app(StarterPlotLease::class)->grant($farmer);
+        app(StarterToolMaintenance::class)->setAutoRepair($farmer, true);
+        $workers = DB::table('production_workers')->where('owner_user_id', $farmer->id)
+            ->orderBy('starter_slot')->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        foreach ($workers as $workerId) {
+            $job = $production->start($farmer, $workerId, 'auto-race-setup-'.$workerId);
+            DB::table('production_jobs')->where('id', $job->id)->update(['ready_at' => now()->subMinute()]);
+            $production->complete($farmer, (int) $job->id);
+        }
+        DB::table('player_equipment')->where('owner_user_id', $farmer->id)->update(['wear_uses' => 20]);
+
+        $starts = $this->runConcurrentBuys([
+            [$farmer, 'auto-race-key-1', $workers[0], 0],
+            [$farmer, 'auto-race-key-2', $workers[0], 0],
+            [$farmer, 'auto-race-key-3', $workers[1], 0],
+        ], 'production-start');
+
+        $statuses = array_column($starts, 'status');
+        sort($statuses);
+        $this->assertSame(['busy', 'started', 'started'], $statuses);
+        $this->assertDatabaseCount('equipment_repairs', 2);
+        $this->assertSame(2, DB::table('equipment_repairs')->distinct()->count('equipment_id'));
+        $this->assertSame(2, DB::table('player_equipment')->where('owner_user_id', $farmer->id)
+            ->where('wear_uses', 1)->where('upkeep_fund_tg', 2)->count());
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-tool-upkeep:starter', 'balance_tg' => 4]);
+        $this->assertDatabaseHas('tg_accounts', ['account_key' => 'system:wheat-tool-repair:starter', 'balance_tg' => 4]);
+        $this->assertSame(99_800, app(TerraGoldLedger::class)->starterBalance($farmer));
+        $this->assertTrue(app(TerraGoldLedger::class)->reconcile());
+    }
+
     public function test_concurrent_duplicate_seed_restock_moves_finite_stock_once(): void
     {
         $operator = User::factory()->create();
@@ -390,7 +428,7 @@ class MySqlMarketConcurrencyTest extends TestCase
 
     public function test_capacity_migration_backfills_existing_open_buy_orders(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 24, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--step' => 25, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('player_inventory', 'buy_reserved_quantity'));
 
         $buyer = User::factory()->create();
@@ -446,7 +484,7 @@ class MySqlMarketConcurrencyTest extends TestCase
     {
         $base = sys_get_temp_dir().DIRECTORY_SEPARATOR.'terraverse-market-'.bin2hex(random_bytes(8));
         $gate = $base.'-go';
-        $readyPaths = [$base.'-ready-1', $base.'-ready-2'];
+        $readyPaths = array_map(fn (int $index): string => $base.'-ready-'.$index, array_keys($requests));
         $processes = [];
 
         try {
@@ -462,11 +500,12 @@ class MySqlMarketConcurrencyTest extends TestCase
             }
 
             $deadline = microtime(true) + 45;
-            while ((! file_exists($readyPaths[0]) || ! file_exists($readyPaths[1])) && microtime(true) < $deadline) {
+            while (count(array_filter($readyPaths, 'file_exists')) < count($readyPaths) && microtime(true) < $deadline) {
                 usleep(10_000);
             }
-            $this->assertFileExists($readyPaths[0]);
-            $this->assertFileExists($readyPaths[1]);
+            foreach ($readyPaths as $readyPath) {
+                $this->assertFileExists($readyPath);
+            }
             file_put_contents($gate, 'go');
 
             $orders = [];

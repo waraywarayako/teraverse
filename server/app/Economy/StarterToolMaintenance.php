@@ -64,10 +64,9 @@ class StarterToolMaintenance
         if ($equipmentId < 1 || ! preg_match('/^[A-Za-z0-9_-]{8,80}$/', $requestKey)) {
             throw new RuntimeException('Invalid tool repair request.');
         }
-        $terms = $this->terms();
 
         try {
-            return DB::transaction(function () use ($user, $equipmentId, $requestKey, $terms): object {
+            return DB::transaction(function () use ($user, $equipmentId, $requestKey): object {
                 $existing = $this->replayedRepair($user, $equipmentId, $requestKey);
                 if ($existing !== null) {
                     return $existing;
@@ -95,40 +94,7 @@ class StarterToolMaintenance
                     throw new RuntimeException('Hand hoe does not need repair.');
                 }
 
-                $fundTG = (int) $equipment->upkeep_fund_tg;
-                $transactionId = null;
-                if ($fundTG > 0) {
-                    $upkeepId = DB::table('tg_accounts')
-                        ->where('account_key', 'system:wheat-tool-upkeep:starter')->value('id');
-                    $repairId = DB::table('tg_accounts')
-                        ->where('account_key', 'system:wheat-tool-repair:starter')->value('id');
-                    if ($upkeepId === null || $repairId === null) {
-                        throw new RuntimeException('Tool repair accounts are missing.');
-                    }
-                    $transactionId = $this->ledger->post('equipment:repair:'.$equipmentId.':'.$requestKey,
-                        'starter-tool-repair', [$upkeepId => -$fundTG, $repairId => $fundTG],
-                        $terms['rulesVersion']);
-                }
-                $updated = DB::table('player_equipment')->where('id', $equipmentId)
-                    ->where('wear_uses', $equipment->wear_uses)
-                    ->where('upkeep_fund_tg', $equipment->upkeep_fund_tg)
-                    ->update(['wear_uses' => 0, 'upkeep_fund_tg' => 0, 'updated_at' => now()]);
-                if ($updated !== 1) {
-                    throw new RuntimeException('Hand hoe changed during repair.');
-                }
-                $repairRecordId = DB::table('equipment_repairs')->insertGetId([
-                    'equipment_id' => $equipmentId,
-                    'owner_user_id' => $user->id,
-                    'request_key' => $requestKey,
-                    'wear_uses' => $equipment->wear_uses,
-                    'upkeep_spent_tg' => $fundTG,
-                    'rules_version' => $terms['rulesVersion'],
-                    'transaction_id' => $transactionId,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                return DB::table('equipment_repairs')->where('id', $repairRecordId)->first();
+                return $this->restore($user, $equipment, $requestKey);
             }, attempts: 3);
         } catch (UniqueConstraintViolationException $exception) {
             $existing = $this->replayedRepair($user, $equipmentId, $requestKey);
@@ -138,6 +104,70 @@ class StarterToolMaintenance
 
             throw $exception;
         }
+    }
+
+    public function autoRepairEnabled(User $user): bool
+    {
+        return (bool) DB::table('users')->where('id', $user->id)->value('auto_repair_tools');
+    }
+
+    public function setAutoRepair(User $user, bool $enabled): void
+    {
+        DB::table('users')->where('id', $user->id)
+            ->update(['auto_repair_tools' => $enabled, 'updated_at' => now()]);
+    }
+
+    /**
+     * Repairs a worn tool as part of starting a job. The caller's transaction must hold the worker and tool locks.
+     */
+    public function repairForJob(User $user, object $equipment, int $jobId): object
+    {
+        // The colons keep this key outside the format players can submit.
+        return $this->restore($user, $equipment, 'auto:job:'.$jobId, $jobId);
+    }
+
+    public function automaticRepairForJob(int $jobId): ?object
+    {
+        return DB::table('equipment_repairs')->where('production_job_id', $jobId)->first();
+    }
+
+    private function restore(User $user, object $equipment, string $requestKey, ?int $jobId = null): object
+    {
+        $fundTG = (int) $equipment->upkeep_fund_tg;
+        $transactionId = null;
+        if ($fundTG > 0) {
+            $upkeepId = DB::table('tg_accounts')
+                ->where('account_key', 'system:wheat-tool-upkeep:starter')->value('id');
+            $repairId = DB::table('tg_accounts')
+                ->where('account_key', 'system:wheat-tool-repair:starter')->value('id');
+            if ($upkeepId === null || $repairId === null) {
+                throw new RuntimeException('Tool repair accounts are missing.');
+            }
+            $transactionId = $this->ledger->post('equipment:repair:'.$equipment->id.':'.$requestKey,
+                'starter-tool-repair', [$upkeepId => -$fundTG, $repairId => $fundTG],
+                $this->terms()['rulesVersion']);
+        }
+        $updated = DB::table('player_equipment')->where('id', $equipment->id)
+            ->where('wear_uses', $equipment->wear_uses)
+            ->where('upkeep_fund_tg', $equipment->upkeep_fund_tg)
+            ->update(['wear_uses' => 0, 'upkeep_fund_tg' => 0, 'updated_at' => now()]);
+        if ($updated !== 1) {
+            throw new RuntimeException('Hand hoe changed during repair.');
+        }
+        $repairRecordId = DB::table('equipment_repairs')->insertGetId([
+            'equipment_id' => $equipment->id,
+            'owner_user_id' => $user->id,
+            'request_key' => $requestKey,
+            'wear_uses' => $equipment->wear_uses,
+            'upkeep_spent_tg' => $fundTG,
+            'rules_version' => $this->terms()['rulesVersion'],
+            'transaction_id' => $transactionId,
+            'production_job_id' => $jobId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return DB::table('equipment_repairs')->where('id', $repairRecordId)->first();
     }
 
     private function replayedRepair(User $user, int $equipmentId, string $requestKey, bool $lock = false): ?object
