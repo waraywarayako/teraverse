@@ -1,5 +1,11 @@
 # PROGRESS
 
+## 2026-12-22 UTC — Codex, Claude Code handoff refresh
+
+Branch: `main`; last verified implementation handoff `2e8d60e` (`Record paid rent activity handoff`). The tree was clean and synced with `origin/main` before this documentation-only update. `CLAUDE.md` now names that baseline, the web-first architecture, the next measured/versioned tool or labor expense slice, test boundaries and disabled real-money features. The four shared tracking files were refreshed for a Claude session. No application code, schema, game rule or test changed; the 97/97 isolated MySQL and 85-passed/12-skipped SQLite results in the entry below remain the latest verified suites. Verify this handoff's final commit and a clean synced tree before continuing.
+
+Next action: Claude should inspect the current repository and take the highest priority unfinished item in `NEXT_TASKS.md`, beginning with one small server-authoritative tool/labor cost prerequisite if the code supports it. Keep virtual TG costs auditable and avoid changing the provisional 50 TG recipe without a documented decision. Continue the browser game before desktop/mobile packaging; real payments and withdrawals remain disabled.
+
 ## 2026-12-22 UTC — Codex, observed wheat jobs in paid rent terms
 
 Branch: `main`; last verified feature commit `f14f3c1` (`Report observed wheat jobs in paid rent terms`), following synced handoff `dce44c6`. The owner-authorized normal push succeeded after verifying remote `main` at `dce44c6`. Verify this final handoff commit, `origin/main` and a clean tree before continuing.
