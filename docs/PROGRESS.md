@@ -1,5 +1,13 @@
 # PROGRESS
 
+## 2026-12-25 UTC — Claude Code, limit for signed-in reads
+
+Branch: `main`; started from clean, synced `a870d69` (`Give each route group its own rate-limit counter`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.
+
+Milestones A and B remain **in progress**. The seven signed-in API reads that had no limit (profile, wallet statement, market rules, wheat and seed supply, production state, starter plot) now share one `player-reads` counter of 60 requests per minute. Other limits are unchanged; logout stays unlimited. `/play` does not call these routes. No game rule, TG amount or database schema changed.
+
+Verification, run from a scratch copy of `server/` on C: with identical source: the two parallel SQLite commands in the entry below covered all 125 tests, with 110 passed, 15 MySQL-only skips and 1,701 assertions. `php artisan test --compact` with process-local `DB_CONNECTION=mysql DB_DATABASE=terraverse_codex_test DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=root` and an empty password passed 125/125 with 1,861 assertions. `php vendor/bin/pint --test --format agent app config routes tests` passed. No browser check was run for this slice.
+
 ## 2026-12-25 UTC — Claude Code, separate rate-limit counters
 
 Branch: `main`; started from clean, synced `53e98fd` (`Credit worker wages when wheat jobs finish`). Verify the final commit of this slice, `origin/main` and a clean tree before continuing.

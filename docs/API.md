@@ -15,8 +15,9 @@ Each group has its own counter per signed-in user, or per client IP before sign-
 | `review-reads` | 30 | all `GET /api/admin/market/...` lists and evidence |
 | `review-actions` | 5 | all `POST /api/admin/market/...` decisions, proposals and role requests |
 | `play-world` | 30 | `GET /play/world` polling |
+| `player-reads` | 60 | API profile, wallet statement, wheat market rules, wheat and seed supply, production state and starter plot |
 
-Other authenticated reads (profile, wallet statement, market rules, supply, production state, starter plot) and logout have no limit yet.
+Logout and the `/play` page load have no limit.
 
 ## Laravel account foundation (`127.0.0.1:8000` locally)
 

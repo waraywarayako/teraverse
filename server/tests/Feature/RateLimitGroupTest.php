@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Economy\StarterPlotLease;
+use App\Economy\TerraGoldLedger;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +37,7 @@ class RateLimitGroupTest extends TestCase
             'market-appeals' => ['5/1'],
             'market-reads' => ['30/1'],
             'play-world' => ['30/1'],
+            'player-reads' => ['60/1'],
             'review-actions' => ['5/1'],
             'review-reads' => ['30/1'],
         ], $groups);
@@ -64,6 +67,45 @@ class RateLimitGroupTest extends TestCase
         }
         $this->postJson('/api/production/jobs', [], $headers)->assertTooManyRequests();
         $this->postJson('/api/land/starter/renew', [], $headers)->assertUnprocessable();
+    }
+
+    public function test_player_reads_share_one_counter_separate_from_other_groups(): void
+    {
+        $player = User::factory()->create();
+        app(TerraGoldLedger::class)->issueStarter($player);
+        app(StarterPlotLease::class)->grant($player);
+        $headers = $this->bearerHeaders($player);
+        $reads = [
+            '/api/auth/me', '/api/wallet/statement', '/api/market/wheat/rules', '/api/supply/wheat',
+            '/api/supply/wheat-seeds', '/api/production/state', '/api/land/starter',
+        ];
+
+        for ($read = 0; $read < 60; $read++) {
+            $this->getJson($reads[$read % count($reads)], $headers)->assertOk();
+        }
+        foreach ($reads as $uri) {
+            $this->getJson($uri, $headers)->assertTooManyRequests()->assertHeader('Retry-After');
+        }
+
+        $this->getJson('/api/market/wheat/history', $headers)->assertOk();
+        $this->postJson('/api/supply/wheat/purchase', [], $headers)->assertUnprocessable();
+
+        $this->travel(61)->seconds();
+        $this->getJson('/api/auth/me', $headers)->assertOk();
+    }
+
+    public function test_every_signed_in_api_route_except_logout_has_a_rate_limit(): void
+    {
+        $unlimited = [];
+        foreach (Route::getRoutes() as $route) {
+            $middleware = $route->gatherMiddleware();
+            if (in_array('auth:sanctum', $middleware, true)
+                && preg_grep('/^throttle:/', $middleware) === []) {
+                $unlimited[] = $route->uri();
+            }
+        }
+
+        $this->assertSame(['api/auth/logout'], $unlimited);
     }
 
     public function test_play_page_and_api_share_one_action_counter_per_player(): void

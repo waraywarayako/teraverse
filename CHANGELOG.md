@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — limit for signed-in reads
+
+- Profile, wallet statement, market rules, supply, production state and starter plot API reads now share one limit of 60 requests per minute per player. They had no limit before. All other limits are unchanged.
+
 ## Unreleased — separate request limits
 
 - Each kind of request now has its own rate-limit counter, so reading lists no longer uses up a player's or reviewer's action limit. Every published per-minute limit is unchanged. `/play` and the API still share a counter for the same kind of action, including sign-in attempts.
